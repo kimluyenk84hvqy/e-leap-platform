@@ -62,6 +62,7 @@ function activityForm(block,request,shellId,assignmentState){
   assignmentChoice.setAttribute('aria-label','Assignment');
   assignmentChoice.hidden=true;
   let matched=[],pending=null,busy=false;
+  const syncSubmit=()=>{submit.disabled=busy||!matched.some(a=>String(a.assignment_id)===assignmentChoice.value);};
   const loadAssignments=async()=>{
     try{
       matched=matchingCourseAssignments(await assignmentState,shellId,block.id);
@@ -71,11 +72,11 @@ function activityForm(block,request,shellId,assignmentState){
         assignmentChoice.hidden=false;
       }
       if(matched.length===1)assignmentChoice.append(new Option(matched[0].title,matched[0].assignment_id));
-      submit.disabled=matched.length!==1;
+      syncSubmit();
       savedStatus.textContent=matched.length?'':'No active assignment for this activity. Check remains available for practice.';
     }catch(error){savedStatus.textContent='Submission unavailable: '+error.message;}
   };
-  assignmentChoice.addEventListener('change',()=>{pending=null;submit.disabled=!assignmentChoice.value;savedStatus.textContent='';});
+  assignmentChoice.addEventListener('change',()=>{pending=null;syncSubmit();savedStatus.textContent='';});
   form.append(reset,submit,assignmentChoice,feedback,savedStatus);
   const readValues=()=>Object.fromEntries(rows.map(([row,field])=>[row.id,row.multi
     ?Array.from(field.querySelectorAll('input:checked'),input=>input.value)
@@ -102,7 +103,7 @@ function activityForm(block,request,shellId,assignmentState){
       savedStatus.textContent='Submitted · Attempt '+result.submission.attempt_no;
       pending=null;
     }catch(error){savedStatus.textContent='Not confirmed: '+error.message+' · Retry Submit to verify.';}
-    finally{busy=false;fields.forEach((field,i)=>{field.disabled=prior[i];});}
+    finally{busy=false;fields.forEach((field,i)=>{field.disabled=prior[i];});syncSubmit();}
   });
   loadAssignments();
   form.addEventListener('reset',clearScore);
@@ -117,9 +118,9 @@ function activityForm(block,request,shellId,assignmentState){
     busy=true;
     check.disabled=true;
     reset.disabled=true;
-    const submitWasDisabled=submit.disabled;
-    submit.disabled=true;
+    syncSubmit();
     const fields=[...form.querySelectorAll('input,select,textarea')];
+    const prior=fields.map(field=>field.disabled);
     fields.forEach(field=>{field.disabled=true;});
     feedback.textContent='Checking…';
     try{
@@ -129,13 +130,14 @@ function activityForm(block,request,shellId,assignmentState){
       });
       feedback.textContent='Score: '+scoreText(normalizeAssessment(reply.score));
     }catch(error){feedback.textContent=error.message;}
-    finally{busy=false;check.disabled=false;reset.disabled=false;submit.disabled=submitWasDisabled;fields.forEach(field=>{field.disabled=false;});}
+    finally{busy=false;check.disabled=false;reset.disabled=false;fields.forEach((field,i)=>{field.disabled=prior[i];});syncSubmit();}
   });
   return form;
 }
 
 export function mountCourseLearner(root,lesson,request,shellId){
   let index=0,step='';
+  const activityForms=new Map();
   const assignmentState=request('/api/research/assignments').then(r=>r.assignments||[]);
   assignmentState.catch(()=>{});
   const render=()=>{
@@ -169,7 +171,10 @@ export function mountCourseLearner(root,lesson,request,shellId){
         image.alt=block.alt;
         canvas.append(image);
       }
-      if(block.type==='activity')canvas.append(activityForm(block,request,shellId,assignmentState));
+      if(block.type==='activity'){
+        if(!activityForms.has(block.id))activityForms.set(block.id,activityForm(block,request,shellId,assignmentState));
+        canvas.append(activityForms.get(block.id));
+      }
     }
     root.replaceChildren(canvas);
   };
