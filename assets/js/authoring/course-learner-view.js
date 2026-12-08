@@ -43,8 +43,14 @@ function activityForm(block,request,shellId){
   const check=node('button','Check');
   check.type='submit';
   if(block.checkable)form.append(check);
+  feedback.className='course-score';
+  feedback.setAttribute('aria-live','polite');
+  const clearScore=()=>{feedback.textContent=block.checkable?'Score —':' ';};
+  clearScore();
   form.append(reset,feedback);
-  form.addEventListener('reset',()=>{feedback.textContent='';});
+  form.addEventListener('reset',clearScore);
+  form.addEventListener('input',clearScore);
+  form.addEventListener('change',clearScore);
   form.addEventListener('submit',async event=>{
     event.preventDefault();
     if(!block.checkable||check.disabled)return;
@@ -53,14 +59,17 @@ function activityForm(block,request,shellId){
       :field.querySelector('select,textarea').value]));
     check.disabled=true;
     reset.disabled=true;
+    const fields=[...form.querySelectorAll('input,select,textarea')];
+    fields.forEach(field=>{field.disabled=true;});
+    feedback.textContent='Checking…';
     try{
       const reply=await request('/api/authoring/publish-course',{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({action:'check',shellId,blockId:block.id,values})
       });
-      feedback.textContent=scoreText(normalizeAssessment(reply.score));
+      feedback.textContent='Score: '+scoreText(normalizeAssessment(reply.score));
     }catch(error){feedback.textContent=error.message;}
-    finally{check.disabled=false;reset.disabled=false;}
+    finally{check.disabled=false;reset.disabled=false;fields.forEach(field=>{field.disabled=false;});}
   });
   return form;
 }
