@@ -99,3 +99,11 @@ test('Studio editor keeps a readable hierarchy on narrow slides',async()=>{
   assert.ok(floor('instruction')>floor('question')&&floor('question')>floor('passage'));
   assert.ok(floor('passage')>=13);
 });
+
+test('B2 U4.1 uses the shared scale: no lesson-wide or window-based text size',async()=>{
+  const js=await read('assets/js/authoring-studio.js');
+  assert.ok(!js.includes('--b2-reading-size'));
+  const b2=[...js.matchAll(/\.b2-u41-polish[^{\n]*\{[^}\n]*font-size:([^;}]+)/g)].map(m=>m[0]);
+  assert.ok(b2.every(r=>!/vw/.test(r)),b2.join('\n'));
+  assert.ok(b2.some(r=>r.includes('b2-focus-source')&&r.includes('--eleap-type-passage')));
+});

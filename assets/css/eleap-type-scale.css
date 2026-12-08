@@ -47,7 +47,8 @@
 .lesson-canvas .local-preview-key{font-size:var(--eleap-type-key);line-height:var(--eleap-lh-key)}
 .lesson-canvas .local-preview-evidence,.lesson-canvas .local-preview-why{font-size:var(--eleap-type-evidence);line-height:var(--eleap-lh-evidence)}
 
-/* B2 U4.1 focused reading panels: use the passage role and the full slide width. */
+/* B2 U4.1 focused reading panels: use the shared roles and the full slide width. */
+.lesson-canvas .b2-step-instruction{font-size:var(--eleap-type-instruction);line-height:var(--eleap-lh-instruction)}
 .b2-u41-polish .b2-focus-grid{grid-column:1/-1}
 .b2-u41-polish .b2-focus-source .studio-text-role{font-size:var(--eleap-type-passage);line-height:var(--eleap-lh-passage)}
 
