@@ -6,7 +6,13 @@ function node(tag,text){
   return item;
 }
 
-function activityForm(block,request,shellId){
+export function matchingCourseAssignments(assignments,shellId,blockId){
+  return (Array.isArray(assignments)?assignments:[]).filter(a=>
+    a.status==='active' && !a.is_jigsaw && String(a.activity_id)===String(blockId) &&
+    [shellId,'res-'+shellId].includes(String(a.resource_id)));
+}
+
+function activityForm(block,request,shellId,assignmentState){
   const form=node('form');
   form.append(node('h3',block.prompt));
   const rows=block.rows.map(row=>{
@@ -47,18 +53,72 @@ function activityForm(block,request,shellId){
   feedback.setAttribute('aria-live','polite');
   const clearScore=()=>{feedback.textContent=block.checkable?'Score —':' ';};
   clearScore();
-  form.append(reset,feedback);
+  const submit=node('button','Submit');
+  submit.type='button';
+  submit.disabled=true;
+  const savedStatus=node('p');
+  savedStatus.setAttribute('role','status');
+  const assignmentChoice=node('select');
+  assignmentChoice.setAttribute('aria-label','Assignment');
+  assignmentChoice.hidden=true;
+  let matched=[],pending=null,busy=false;
+  const loadAssignments=async()=>{
+    try{
+      matched=matchingCourseAssignments(await assignmentState,shellId,block.id);
+      if(matched.length>1){
+        assignmentChoice.append(new Option('Choose assignment…',''));
+        for(const a of matched)assignmentChoice.append(new Option(a.title+' · '+a.class_id,a.assignment_id));
+        assignmentChoice.hidden=false;
+      }
+      if(matched.length===1)assignmentChoice.append(new Option(matched[0].title,matched[0].assignment_id));
+      submit.disabled=matched.length!==1;
+      savedStatus.textContent=matched.length?'':'No active assignment for this activity. Check remains available for practice.';
+    }catch(error){savedStatus.textContent='Submission unavailable: '+error.message;}
+  };
+  assignmentChoice.addEventListener('change',()=>{pending=null;submit.disabled=!assignmentChoice.value;savedStatus.textContent='';});
+  form.append(reset,submit,assignmentChoice,feedback,savedStatus);
+  const readValues=()=>Object.fromEntries(rows.map(([row,field])=>[row.id,row.multi
+    ?Array.from(field.querySelectorAll('input:checked'),input=>input.value)
+    :field.querySelector('select,textarea').value]));
+  submit.addEventListener('click',async()=>{
+    if(busy||submit.disabled)return;
+    const a=matched.find(a=>String(a.assignment_id)===assignmentChoice.value);
+    if(!a)return;
+    const value=readValues();
+    const response={resourceId:String(a.resource_id),activityId:String(a.activity_id),value};
+    const signature=JSON.stringify([a.assignment_id,response]);
+    if(!pending||pending.signature!==signature)pending={signature,id:crypto.randomUUID()};
+    busy=true;
+    const fields=[...form.querySelectorAll('input,select,textarea,button')];
+    const prior=fields.map(field=>field.disabled);
+    fields.forEach(field=>{field.disabled=true;});
+    savedStatus.textContent='Submitting…';
+    try{
+      const result=await request('/api/research/submissions',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({assignmentId:a.assignment_id,response,clientRequestId:pending.id})
+      });
+      if(!result.submission?.submission_id)throw Error('Server did not confirm saving.');
+      savedStatus.textContent='Submitted · Attempt '+result.submission.attempt_no;
+      pending=null;
+    }catch(error){savedStatus.textContent='Not confirmed: '+error.message+' · Retry Submit to verify.';}
+    finally{busy=false;fields.forEach((field,i)=>{field.disabled=prior[i];});}
+  });
+  loadAssignments();
   form.addEventListener('reset',clearScore);
   form.addEventListener('input',clearScore);
   form.addEventListener('change',clearScore);
   form.addEventListener('submit',async event=>{
     event.preventDefault();
-    if(!block.checkable||check.disabled)return;
+    if(busy||!block.checkable||check.disabled)return;
     const values=Object.fromEntries(rows.map(([row,field])=>[row.id,row.multi
       ?Array.from(field.querySelectorAll('input:checked'),input=>input.value)
       :field.querySelector('select,textarea').value]));
+    busy=true;
     check.disabled=true;
     reset.disabled=true;
+    const submitWasDisabled=submit.disabled;
+    submit.disabled=true;
     const fields=[...form.querySelectorAll('input,select,textarea')];
     fields.forEach(field=>{field.disabled=true;});
     feedback.textContent='Checking…';
@@ -69,13 +129,15 @@ function activityForm(block,request,shellId){
       });
       feedback.textContent='Score: '+scoreText(normalizeAssessment(reply.score));
     }catch(error){feedback.textContent=error.message;}
-    finally{check.disabled=false;reset.disabled=false;fields.forEach(field=>{field.disabled=false;});}
+    finally{busy=false;check.disabled=false;reset.disabled=false;submit.disabled=submitWasDisabled;fields.forEach(field=>{field.disabled=false;});}
   });
   return form;
 }
 
 export function mountCourseLearner(root,lesson,request,shellId){
   let index=0,step='';
+  const assignmentState=request('/api/research/assignments').then(r=>r.assignments||[]);
+  assignmentState.catch(()=>{});
   const render=()=>{
     const screen=lesson.screens[index];
     const canvas=node('article');
@@ -107,7 +169,7 @@ export function mountCourseLearner(root,lesson,request,shellId){
         image.alt=block.alt;
         canvas.append(image);
       }
-      if(block.type==='activity')canvas.append(activityForm(block,request,shellId));
+      if(block.type==='activity')canvas.append(activityForm(block,request,shellId,assignmentState));
     }
     root.replaceChildren(canvas);
   };
