@@ -73,5 +73,29 @@ test('Courses learner view marks each content role and shows choices',async()=>{
   const js=await read('assets/js/authoring/course-learner-view.js');
   for(const c of ['eleap-role-instruction','eleap-role-question','eleap-role-passage','eleap-role-option','course-learner-canvas'])assert.ok(js.includes(c),c);
   assert.ok(js.includes("input.type='radio'"));
-  assert.ok(!js.includes("new Option('Choose…'"),'no hidden dropdown for answers');
+  assert.ok(js.includes("row.display!=='choices'"),'sorting tasks keep a selector');
+});
+
+test('Courses projection marks which rows show choices, by activity type',async()=>{
+  const {projectCourseLesson}=await import('../server/authoring/course-learner.js');
+  const act=(type,activity)=>({id:type,type,activity:{prompt:'P',...activity}});
+  const lesson={title:'T',lessonNumber:'U1.1',screens:[{title:'S',instruction:'',blocks:[
+    act('mcq',{options:[{id:'A',label:'a'},{id:'B',label:'b'}],answerKey:['A']}),
+    act('true-false',{options:[{id:'T',label:'True'},{id:'F',label:'False'}],answerKey:['T']}),
+    act('multi-select',{options:[{id:'A',label:'a'},{id:'B',label:'b'}],answerKey:['A']}),
+    act('matching',{pairs:[{id:'1',left:'x',right:'y'},{id:'2',left:'p',right:'q'}]}),
+    act('ordering',{items:[{id:'a',text:'A'},{id:'b',text:'B'}],answerKey:['a','b']}),
+    act('categorising',{categories:['A','B'],items:[{id:'1',text:'x',category:'A'}]})]}]};
+  const rows=Object.fromEntries(projectCourseLesson(lesson,'objective-first-b2-u01-l01').screens[0].blocks
+    .filter(b=>b.type==='activity').map(b=>[b.id,b.rows.map(r=>r.display??(r.multi?'checkboxes':'text'))]));
+  assert.deepEqual(rows,{mcq:['choices'],'true-false':['choices'],'multi-select':['checkboxes'],
+    matching:['select','select'],ordering:['select','select'],categorising:['select']});
+});
+
+test('Studio editor keeps a readable hierarchy on narrow slides',async()=>{
+  const css=await read('assets/css/eleap-type-scale.css');
+  const block=css.match(/\.studio-shell:not\(\.studio-presentation\) \.lesson-canvas:not\(\.course-learner-canvas\)\{([^}]+)\}/)[1];
+  const floor=r=>+block.match(new RegExp(`--eleap-type-${r}:clamp\\((\\d+)px`))[1];
+  assert.ok(floor('instruction')>floor('question')&&floor('question')>floor('passage'));
+  assert.ok(floor('passage')>=13);
 });

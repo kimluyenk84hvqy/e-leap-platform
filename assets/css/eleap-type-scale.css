@@ -20,6 +20,17 @@
   --aud-reading:var(--eleap-type-passage);--aud-key:var(--eleap-type-key);--aud-why:var(--eleap-type-evidence);
 }
 
+/* Studio editor (not Presentation, not Courses): the slide can be narrow (about 730 px on a
+ * 1366x768 screen), so each role keeps its own floor and the hierarchy stays readable. */
+.studio-shell:not(.studio-presentation) .lesson-canvas:not(.course-learner-canvas){
+  --eleap-type-instruction:clamp(15px, 1.6878cqw, 45px);
+  --eleap-type-question:clamp(14px, 1.5823cqw, 42px);
+  --eleap-type-option:clamp(14px, 1.5823cqw, 42px);
+  --eleap-type-key:clamp(14px, 1.5823cqw, 42px);
+  --eleap-type-passage:clamp(13px, 1.5295cqw, 41px);
+  --eleap-type-evidence:clamp(13px, 1.5295cqw, 41px);
+}
+
 /* Rules that combine two roles in one selector list. */
 .lesson-canvas:is(.template-reading-task,.template-listening-task,.template-speaking-task,.template-vocabulary-presentation,.template-grammar-presentation,.template-controlled-practice,.template-consolidation) .option-demo,
 .lesson-canvas.auditorium-preview .option-demo{font-size:var(--eleap-type-option)}

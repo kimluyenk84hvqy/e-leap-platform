@@ -1,4 +1,4 @@
-import {interactiveSupported, previewRows, gradePreview} from '../../assets/js/authoring/interactive-preview.js';
+import {interactiveSupported, previewRows, gradePreview, VISIBLE_CHOICE} from '../../assets/js/authoring/interactive-preview.js';
 import {isObjectiveActivity} from '../../assets/js/activities/activity-registry.js';
 
 const visible = block => !['teacher','internal'].includes(block.audience);
@@ -29,6 +29,9 @@ export function projectCourseLesson(lesson, shellId) {
           checkable:isObjectiveActivity(block.type),
           rows:previewRows(block).map(({prompt,options,multi},index)=>({
             id:String(index),prompt:text(prompt),multi:multi===true,
+            // Same rule as Studio/Presentation: single-answer questions show their choices;
+            // matching, ordering and categorising keep one selector per row.
+            ...(options&&!multi?{display:VISIBLE_CHOICE.has(block.type)?'choices':'select'}:{}),
             options:options?.map(({label},optionIndex)=>({id:String(optionIndex),label:text(label)}))
           }))
         }];

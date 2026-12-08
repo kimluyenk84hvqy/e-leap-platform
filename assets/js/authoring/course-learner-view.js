@@ -13,7 +13,7 @@ export function matchingCourseAssignments(assignments,shellId,blockId){
 }
 
 function fieldValue(field){
-  const text=field.querySelector('textarea');
+  const text=field.querySelector('textarea,select');
   if(text)return text.value;
   return field.querySelector('input[type=radio]:checked')?.value||'';
 }
@@ -35,8 +35,14 @@ function activityForm(block,request,shellId,assignmentState){
         label.append(input,document.createTextNode(option.label));
         field.append(label);
       }
+    }else if(row.options&&row.display!=='choices'){
+      const select=node('select');
+      select.setAttribute('aria-label',row.prompt||block.prompt||'Answer');
+      select.append(new Option('Choose…',''));
+      for(const option of row.options)select.append(new Option(option.label,option.id));
+      field.append(select);
     }else if(row.options){
-      // Choices stay visible on the page (one radio group per row).
+      // Single-answer choices stay visible on the page (one radio group per row).
       const group='opt-'+block.id+'-'+row.id;
       for(const option of row.options){
         const label=node('label');
