@@ -6,15 +6,28 @@ Ghi bằng chứng: commit, URL, vai trò, kết quả, CSV đã giả danh. **K
 
 ## A. Postgres thật trên một nhánh Neon thử (không đụng Preview)
 
-1. Trong Neon (dự án `jolly-water-29205068`), tạo **một nhánh mới** từ nhánh Preview `br-holy-surf-b3fhwfih`. Gói miễn phí cho phép tạo nhánh. Lấy chuỗi kết nối của nhánh mới.
-2. Trên nhánh mới, chạy `docs/migrations/20261209_course_publication_versions.sql`. Ghi số dòng đã chép (backfill).
-3. Ở thư mục repo đã áp P1 và P2, chạy `npm install` rồi:
+1. Trong Neon (dự án `jolly-water-29205068`), tạo **một nhánh mới** từ nhánh Preview `br-holy-surf-b3fhwfih`. Gói miễn phí cho phép tạo nhánh. Ghi lại **endpoint id** của nhánh mới (dạng `ep-…`, xem trong Neon console) và lấy chuỗi kết nối của chính nhánh đó.
+2. **Xác nhận đúng nhánh thử**, trước mọi thao tác ghi:
+   - endpoint id **khác** `ep-square-term-b35ucjfc` (Preview);
+   - tên nhánh là nhánh vừa tạo, không phải `br-holy-surf-b3fhwfih`;
+   - chuỗi kết nối chứa đúng endpoint id đó.
+3. Trên nhánh thử, chạy `docs/migrations/20261209_course_publication_versions.sql`. Ghi số dòng đã chép (backfill).
+4. Ở thư mục repo đã áp P1 và P2, chạy `npm install` rồi:
    ```
-   ELEAP_QA_BRANCH_DATABASE_URL=<chuỗi của nhánh thử> RESEARCH_PSEUDONYM_KEY=<giá trị thử bất kỳ> \
+   ELEAP_QA_BRANCH_DATABASE_URL=<chuỗi của nhánh thử> ELEAP_QA_EXPECT_ENDPOINT=<endpoint id ở bước 1> \
+   RESEARCH_PSEUDONYM_KEY=<giá trị thử bất kỳ> \
    node --experimental-vm-modules scripts/qa/p2-postgres-check.mjs --confirm-throwaway-branch
    ```
-   Script từ chối chạy nếu chuỗi trỏ vào host Preview. Script chỉ tạo dòng QA và tự xóa khi xong; thêm `--keep` nếu muốn giữ lại để soi.
-4. Kỳ vọng **16/16 PASS**:
+   Script dừng ngay (mã 2) nếu:
+   - thiếu `ELEAP_QA_EXPECT_ENDPOINT`;
+   - endpoint là Preview;
+   - chuỗi kết nối thuộc endpoint khác với endpoint đã khai;
+   - host không phải Neon.
+
+   Trước khi ghi, script in ra endpoint, database và role đang kết nối; Codex đối chiếu dòng này với bước 2.
+   Ca 9 đổi tên bảng lịch sử **bên trong một giao dịch luôn được hoàn tác** (ROLLBACK). Nếu script dừng giữa chừng hay mất kết nối, Postgres cũng tự hoàn tác, nên bảng không bao giờ bị kẹt ở tên tạm. Phiên khác chỉ phải chờ khóa tối đa 5 giây, không bao giờ thấy bảng biến mất.
+   Script chỉ tạo dòng QA và tự xóa khi xong; thêm `--keep` nếu muốn giữ lại để soi.
+5. Kỳ vọng **16/16 PASS**:
 
 | # | Kiểm |
 |---|---|
@@ -26,7 +39,7 @@ Ghi bằng chứng: commit, URL, vai trò, kết quả, CSV đã giả danh. **K
 | 6 | A nộp q3 (đã bỏ ở R2) bằng biên nhận R1: được nhận |
 | 7 | B nộp q3 bằng biên nhận R2: bị từ chối (`ACTIVITY_NOT_IN_VERSION`) |
 | 8 | Hoạt động Studio nộp không có biên nhận: bị từ chối. B nộp q1 trên R2, không đồng thuận: được nhận |
-| 9 | Bảng lịch sử tạm vắng → xuất bản thất bại và **không** đổi bản công bố |
+| 9 | Bảng lịch sử tạm vắng (trong giao dịch hoàn tác) → xuất bản thất bại, **không** đổi bản công bố, tên bảng được khôi phục |
 | 10 | Bảng có lại → xuất bản R3 thành công |
 | 11 | CSV bài nộp chỉ có hai bài của A, đều R1 |
 | 12 | CSV sự kiện: sự kiện Live Class của A **sau** đồng thuận và hai sự kiện nộp bài của A. Không có sự kiện trước đồng thuận, không có gì của B |
@@ -35,7 +48,7 @@ Ghi bằng chứng: commit, URL, vai trò, kết quả, CSV đã giả danh. **K
 | 15 | Teacher lớp khác bị từ chối xuất CSV lớp này |
 | 16 | Responses của Teacher thấy cả A và B |
 
-5. Dán phần in ra của script vào báo cáo; phần này không chứa bí mật. Xong thì xóa nhánh thử.
+6. Dán phần in ra của script vào báo cáo; phần này không chứa bí mật. Xong thì xóa nhánh thử.
 
 ## B. Preview (sau khi A đạt)
 

@@ -1,28 +1,42 @@
 /* P2 check on REAL Postgres (a throwaway Neon branch of the Preview database).
  *
- *   ELEAP_QA_BRANCH_DATABASE_URL=<branch connection string> RESEARCH_PSEUDONYM_KEY=<any test key> \
+ *   ELEAP_QA_BRANCH_DATABASE_URL=<branch connection string> \
+ *   ELEAP_QA_EXPECT_ENDPOINT=<endpoint id of that branch, e.g. ep-xxxx-yyyy> \
+ *   RESEARCH_PSEUDONYM_KEY=<any test key> \
  *   node --experimental-vm-modules scripts/qa/p2-postgres-check.mjs --confirm-throwaway-branch
+ *
+ * Branch guard: the connection host must belong to the endpoint named in ELEAP_QA_EXPECT_ENDPOINT
+ * (read it from the Neon console for the new branch), must be a Neon host, and must not be the
+ * Preview endpoint. The script prints the endpoint and database it connected to before writing.
  *
  * Runs the real server code (publication, Submit, research export) against the branch with
  * QA-only rows, prints PASS/FAIL per check, then deletes its own rows (keep them with --keep).
  * Refuses the Preview host itself. Never prints the connection string or any secret.
  * Before running: apply docs/migrations/20261209_course_publication_versions.sql on the branch.
- * Check 9 renames the history table for a moment to prove a failed history write publishes
- * nothing; that is why it must be a throwaway branch.
+ * Check 9 renames the history table INSIDE one transaction that is always rolled back
+ * (also if the script stops or the connection drops), to prove a failed history write publishes
+ * nothing. Other sessions never see the table missing: they wait on the lock (max 5 s).
  */
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {randomUUID} from 'node:crypto';
-import {neon} from '@neondatabase/serverless';
+import {neon,neonConfig,Client} from '@neondatabase/serverless';
 import {recordCoursePublication} from '../../server/authoring/course-publication.js';
 import {issueVersionReceipt,lessonForVersion} from '../../server/research/lesson-version.js';
 
-const PREVIEW_HOST='ep-square-term-b35ucjfc';
-const url=process.env.ELEAP_QA_BRANCH_DATABASE_URL;
-if(!process.argv.includes('--confirm-throwaway-branch')||!url){console.error('Usage: see header. Needs ELEAP_QA_BRANCH_DATABASE_URL and --confirm-throwaway-branch.');process.exit(2);}
-if(url.includes(PREVIEW_HOST)){console.error('Refused: this is the Preview database itself. Create a Neon branch and use its URL.');process.exit(2);}
+const PREVIEW_ENDPOINT='ep-square-term-b35ucjfc';
+const url=process.env.ELEAP_QA_BRANCH_DATABASE_URL,expected=String(process.env.ELEAP_QA_EXPECT_ENDPOINT||'').trim();
+if(!process.argv.includes('--confirm-throwaway-branch')||!url||!expected){console.error('Usage: see header. Needs ELEAP_QA_BRANCH_DATABASE_URL, ELEAP_QA_EXPECT_ENDPOINT and --confirm-throwaway-branch.');process.exit(2);}
+let host='';try{host=new URL(url).hostname;}catch{console.error('Refused: the connection string is not a URL.');process.exit(2);}
+const endpoint=host.split('.')[0].replace(/-pooler$/,'');
+if(!/^ep-[a-z0-9-]+$/.test(expected)||expected===PREVIEW_ENDPOINT){console.error('Refused: ELEAP_QA_EXPECT_ENDPOINT must be the endpoint id of the new throwaway branch, not Preview.');process.exit(2);}
+if(endpoint===PREVIEW_ENDPOINT||host.includes(PREVIEW_ENDPOINT)){console.error('Refused: this is the Preview database itself. Create a Neon branch and use its URL.');process.exit(2);}
+if(endpoint!==expected||!/\.neon\.tech$/.test(host)){console.error('Refused: the connection string does not belong to endpoint '+expected+' (connected endpoint: '+endpoint+').');process.exit(2);}
 if(!process.env.RESEARCH_PSEUDONYM_KEY){console.error('Set RESEARCH_PSEUDONYM_KEY (any test value).');process.exit(2);}
 const sql=neon(url);
+if(typeof WebSocket!=='undefined'&&!neonConfig.webSocketConstructor)neonConfig.webSocketConstructor=WebSocket;
+const [where]=await sql`SELECT current_database() AS db, current_user AS role_name, inet_server_addr() IS NOT NULL AS remote`;
+console.log('Target: endpoint '+endpoint+' · database '+where.db+' · role '+where.role_name+'  (QA rows only; history-table test runs in a rolled-back transaction)');
 const results=[];const check=(name,ok,detail='')=>{results.push({name,ok:Boolean(ok),detail});console.log((ok?'PASS':'FAIL')+'  '+name+(detail?'  · '+detail:''));};
 
 /* Load a server module with some imports replaced (same technique as the unit tests). */
@@ -133,14 +147,25 @@ try{
   r=await sub(studentB,'q1',receiptB,false);
   check('8b B submits q1 on R2 without consent: accepted',r.code===201&&r.body.submission.metadata.researchConsent===false);
 
-  // 9. A failed history write publishes nothing (atomic statement).
+  // 9. A failed history write publishes nothing (atomic statement). The rename happens inside a
+  //    transaction that is ALWAYS rolled back, so the table can never stay renamed.
   await setDraft(3,R3);
-  await sql`ALTER TABLE studio_course_publication_versions_v1 RENAME TO studio_course_publication_versions_v1_qa_off`;
+  const client=new Client(url);await client.connect();
+  const tx=async(parts,...v)=>(await client.query(parts.reduce((text,part,i)=>text+'$'+i+part),v)).rows;
   let failed=null;
-  try{await publish(3);}catch(e){failed=e.code;}
-  finally{await sql`ALTER TABLE studio_course_publication_versions_v1_qa_off RENAME TO studio_course_publication_versions_v1`;}
+  try{
+    await client.query('BEGIN');
+    await client.query("SET LOCAL lock_timeout = '5s'");
+    await client.query('ALTER TABLE studio_course_publication_versions_v1 RENAME TO studio_course_publication_versions_v1_qa_off');
+    try{await recordCoursePublication(tx,{ownerId:ids.teacherAuth,draftId:DRAFT,revision:3,shellId:SHELL,slot:{}},{gate:()=>[]});}
+    catch(e){failed=e.code;}
+  }finally{
+    await client.query('ROLLBACK').catch(()=>{});
+    await client.end().catch(()=>{});
+  }
   const [cur]=await sql`SELECT draft_revision FROM studio_course_publications_v1 WHERE shell_id=${SHELL}`;
-  check('9 history write fails -> nothing published (still R2)',failed==='42P01'&&cur.draft_revision===2,JSON.stringify({failed,current:cur.draft_revision}));
+  const [restored]=await sql`SELECT to_regclass('public.studio_course_publication_versions_v1') IS NOT NULL AS ok`;
+  check('9 history write fails -> nothing published (still R2); table name restored by rollback',failed==='42P01'&&cur.draft_revision===2&&restored.ok,JSON.stringify({failed,current:cur.draft_revision,tableRestored:restored.ok}));
   p=await publish(3);
   check('10 publish R3 after the table is back: ok',p.ok&&p.revision===3);
 
