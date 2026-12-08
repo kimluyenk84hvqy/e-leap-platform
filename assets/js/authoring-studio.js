@@ -365,9 +365,50 @@ function render(){
     </div>
     ${renderAddDialog()}${renderQualityPanel()}
   </section>`;
+  applyB2U41VisualPolish();
   wire();
   wireStudioControlDock(root,previewRole);
   wireCourseWorkspaces();
+}
+// Scoped, reversible visual projection: no saved lesson data is rewritten.
+function applyB2U41VisualPolish(){
+  const shell=root.querySelector('.studio-shell');
+  if(!shell||lesson.courseProfileId!=='objective-first-b2'||lesson.lessonNumber!=='U4.1')return;
+  shell.classList.add('b2-u41-polish');
+  shell.dataset.lessonSlide=String(selectedScreen+1);
+  if(document.getElementById('b2-u41-visual-polish'))return;
+  const style=document.createElement('style');
+  style.id='b2-u41-visual-polish';
+  style.textContent=`
+.b2-u41-polish .lesson-canvas{--canvas-accent:#246b42;--canvas-text:#193e2b;--canvas-bg:#f7fbf7;border-color:#c9e0d0}
+.b2-u41-polish .canvas-hero{background:#174b30;color:#fff;padding:clamp(15px,2vw,28px) clamp(18px,3vw,40px);border:0}
+.b2-u41-polish .canvas-hero .canvas-kicker{color:#b8e5c6}
+.b2-u41-polish .canvas-hero .canvas-title{color:#fff;line-height:1.12}
+.b2-u41-polish .canvas-hero .canvas-instruction{color:#e8f7ed}
+.b2-u41-polish .canvas-body{padding:clamp(12px,2vw,26px);background:#f7fbf7}
+.b2-u41-polish .block{min-width:0;padding:8px;margin-bottom:8px}
+.b2-u41-polish .activity-card{background:white;border:1px solid #cfe3d5;border-radius:12px;padding:clamp(10px,1.4vw,18px)}
+.b2-u41-polish .activity-prompt{line-height:1.3;color:#193e2b}
+.b2-u41-polish .studio-asset{margin:0}
+.b2-u41-polish .studio-asset img{max-width:100%;max-height:46vh;object-fit:contain;border-radius:12px}
+.b2-u41-polish .local-answer-box{min-width:0}
+.b2-u41-polish .local-answer-box :is(input:not([type=checkbox]),select,textarea){max-width:100%;min-width:0}
+.b2-u41-polish .local-preview-key{padding:.55em .75em;border-left:4px solid #287c49;background:#e6f5e9;color:#163e28;overflow-wrap:anywhere}
+.b2-u41-polish .local-preview-item{min-width:0}
+.b2-u41-polish .studio-text-role{overflow-wrap:anywhere;line-height:1.45}
+.b2-u41-polish .aud-reading-regions{gap:16px;min-width:0}
+.b2-u41-polish .aud-reading-region{min-width:0;scrollbar-gutter:stable}
+.b2-u41-polish .aud-compact-grid{gap:12px}
+.b2-u41-polish[data-lesson-slide="1"] .layout-hero .canvas-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
+.b2-u41-polish[data-lesson-slide="1"] .studio-text-role{font-weight:650;line-height:1.5}
+.b2-u41-polish[data-lesson-slide="2"] .cert-aim-card{border-color:#c5ddcd;border-top-color:#21643e;background:#fff}
+.b2-u41-polish[data-lesson-slide="2"] .cert-aim-card li{line-height:1.35}
+.b2-u41-polish[data-lesson-slide="2"] .cert-aim-card h2{color:#174b30}
+.b2-u41-polish[data-lesson-slide="13"] .canvas-body{text-align:center}
+.b2-u41-polish[data-lesson-slide="13"] .studio-asset img{max-height:38vh}
+@media(max-width:800px){.b2-u41-polish[data-lesson-slide="1"] .layout-hero .canvas-body{display:block}}
+`;
+  document.head.append(style);
 }
 function wireCourseWorkspaces(){
   if(!canOpenStudio)return;
