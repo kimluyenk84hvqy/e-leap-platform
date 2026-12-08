@@ -483,8 +483,11 @@ function applyB2U41VisualPolish(){
 .b2-u41-polish .jigsaw-assignment-picker [aria-pressed="true"]{background:#174b30;color:white;border-color:#174b30}
 .b2-u41-polish .local-preview-evidence,.b2-u41-polish .local-preview-why{padding:8px 12px;background:#f1f7f2;border-left:3px solid #80a88e;overflow-wrap:anywhere}
 @media(max-width:800px){.b2-u41-polish .b2-focus-grid,.b2-u41-polish .b2-home-notes{grid-template-columns:1fr}.b2-u41-polish .b2-focus-panel{max-height:none}}
-.b2-u41-polish[data-lesson-slide="1"] .layout-hero .canvas-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
-.b2-u41-polish[data-lesson-slide="1"] .studio-text-role{font-weight:650;line-height:1.5}
+.b2-u41-polish[data-lesson-slide="1"] .layout-hero .canvas-body{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center}
+.b2-u41-polish[data-lesson-slide="1"] .block[data-slot="passage"]{container-type:inline-size}
+.b2-u41-polish[data-lesson-slide="1"] .studio-text-role{font-weight:650;line-height:1.4}
+.b2-u41-polish[data-lesson-slide="1"] .studio-text-role.role-body{font-size:clamp(16px,3.4cqw,26px)}
+.b2-u41-polish[data-lesson-slide="1"] .studio-text-role.role-body::first-line{font-size:min(23px,3.15cqw);font-weight:750}
 .b2-u41-polish[data-lesson-slide="2"] .cert-aim-card{border-color:#c5ddcd;border-top-color:#21643e;background:#fff}
 .b2-u41-polish[data-lesson-slide="2"] .cert-aim-card li{line-height:1.35}
 .b2-u41-polish[data-lesson-slide="2"] .cert-aim-card h2{color:#174b30}
