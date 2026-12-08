@@ -72,7 +72,7 @@ export function renderCertifiedEditor(s){
  const sourcePanel=data.sourceReview?.required?'<details class="cert-original-source"><summary>Review original source blocks before approval</summary>'+originalSource+'</details>':'';
  return '<section class="property-section certified-props"><h3>'+esc(spec.label)+'</h3>'+
   '<p class="helper">Design preview only. Verify the source text and images; activity submissions are not connected to Live Class yet.</p>'+
-  '<div class="cert-variant-picker">'+options+'</div><h4>Template Slots</h4>'+fields+
+  '<div class="cert-variant-picker">'+options+'</div>'+(data.mappingNotes?.length?'<div class="helper cert-mapping-notes" data-cert-mapping-notes><b>Mapped from the original slide.</b> Check each slot against the original aims below.<ul>'+data.mappingNotes.map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul></div>':'')+'<h4>Template Slots</h4>'+fields+
   sourcePanel+
   (data.sourceReview?.required?'<button type="button" class="studio-btn" data-certify-review-source>Confirm source activity mapping</button><p class="helper">Check original textbook content and all learner-facing slots before confirming.</p>':'')+
   '<p class="helper">'+(issues.length?esc(issues.join(' · ')):'Certified slot checks passed.')+'</p></section>';

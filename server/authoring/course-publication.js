@@ -1,5 +1,4 @@
-import {auditLesson} from '../../assets/js/quality/quality-gate.js';
-import {auditAuditorium} from '../../assets/js/authoring/auditorium-quality.js';
+import {lessonGateIssues,blockingMessages} from '../../assets/js/quality/publish-readiness.js';
 import {validateServerLesson} from './lessons.js';
 
 import {resolveCourseSlot} from './course-slots.js';
@@ -18,16 +17,8 @@ export function publicationBlockers(shellId, lesson, slot = resolveCourseSlot(sh
     return [mismatch];
   }
 
-  // Same rule as the Studio Quality Gate: AI-assisted drafts need the recorded
-  // teacher review; a lesson authored directly by the teacher does not.
-  const review = lesson.assistedAuthoring;
-  if (review && (review.teacherApproved !== true || review.sourceVerified !== true)) {
-    problems.push('Original source, answers and media require teacher review.');
-  }
-
-  for (const [severity, message] of [...auditLesson(lesson), ...auditAuditorium(lesson)]) {
-    if (severity === 'error') problems.push(message);
-  }
+  // Same gate as Studio Quality Check (assets/js/quality/publish-readiness.js).
+  problems.push(...blockingMessages(lessonGateIssues(lesson)));
   return problems;
 }
 
@@ -54,9 +45,11 @@ export async function recordCoursePublication(sql, {ownerId, draftId, revision, 
       WHERE lesson_id = ${draftId} AND owner_user_id = ${ownerId} AND revision = ${revision}
       ON CONFLICT (shell_id) DO UPDATE SET
         draft_revision = EXCLUDED.draft_revision, lesson = EXCLUDED.lesson, published_at = now()
-      WHERE studio_course_publications_v1.draft_id = EXCLUDED.draft_id
-        AND studio_course_publications_v1.published_by = EXCLUDED.published_by
-        AND studio_course_publications_v1.draft_revision < EXCLUDED.draft_revision
+      WHERE (studio_course_publications_v1.draft_id = EXCLUDED.draft_id
+          AND studio_course_publications_v1.published_by = EXCLUDED.published_by
+          AND studio_course_publications_v1.draft_revision < EXCLUDED.draft_revision)
+        -- Hand-over: a draft copied from the published draft may take the slot over once.
+        OR (EXCLUDED.lesson->'copiedFrom'->>'draftId') = studio_course_publications_v1.draft_id
       RETURNING shell_id, draft_id, draft_revision, published_by, lesson, published_at
     ), hist AS (
       INSERT INTO studio_course_publication_versions_v1

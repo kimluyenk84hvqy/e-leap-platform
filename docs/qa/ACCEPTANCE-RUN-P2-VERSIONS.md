@@ -27,7 +27,7 @@ Ghi bằng chứng: commit, URL, vai trò, kết quả, CSV đã giả danh. **K
    Trước khi ghi, script in ra endpoint, database và role đang kết nối; Codex đối chiếu dòng này với bước 2.
    Ca 9 đổi tên bảng lịch sử **bên trong một giao dịch luôn được hoàn tác** (ROLLBACK). Nếu script dừng giữa chừng hay mất kết nối, Postgres cũng tự hoàn tác, nên bảng không bao giờ bị kẹt ở tên tạm. Phiên khác không bao giờ thấy bảng biến mất. `lock_timeout = 5s` chỉ giới hạn thời gian **script chờ lấy khóa**. Khi script đã giữ khóa, các phiên khác đụng vào bảng này phải chờ đến lúc `ROLLBACK`; bình thường việc này chưa tới một giây.
    Script chỉ tạo dòng QA và tự xóa khi xong; thêm `--keep` nếu muốn giữ lại để soi.
-5. Kỳ vọng **21/21 PASS**: các mục 1–7, 8a, 8b, 9–20, đúng theo tên in ra của script.
+5. Kỳ vọng **22/22 PASS**: các mục 1–7, 8a, 8b, 9–21, đúng theo tên in ra của script.
 
 | # | Kiểm |
 |---|---|
@@ -52,6 +52,7 @@ Ghi bằng chứng: commit, URL, vai trò, kết quả, CSV đã giả danh. **K
 | 18 | **File CSV sự kiện**: header đủ cột (`source`, `submission_id`, `lesson_revision`, `consent_since`…); chỉ có sự kiện Live Class sau đồng thuận và hai sự kiện nộp bài của A; **không** có sự kiện trước đồng thuận, **không** có gì của B |
 | 19 | Mã nghiên cứu trong hai file CSV là một, trùng với bản JSON. Mỗi dòng bài nộp ghép được với sự kiện nộp bài qua `submission_id` |
 | 20 | Hai file CSV không chứa Student ID, họ tên hay bất kỳ dữ liệu nào của B |
+| 21 | Bàn giao: Admin sao chép nháp đã xuất bản cho Teacher; bản sao của Teacher xuất bản thay vào ô bài (luật dòng dõi `copiedFrom`, chạy bằng SQL thật); lịch sử giữ cả hai nháp; nháp gốc không giành lại được ô bài |
 
 6. Dán phần in ra của script vào báo cáo; phần này không chứa bí mật. Xong thì xóa nhánh thử.
 

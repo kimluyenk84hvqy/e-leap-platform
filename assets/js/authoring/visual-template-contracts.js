@@ -2,7 +2,8 @@
    Teacher notes stay in screen.teacherNotes, never in student-visible fields. */
 export const VISUAL_TEMPLATE_CONTRACTS={
  'lesson-cover':{family:'Cover',layout:'hero',maxBlocks:9},
- 'lesson-aims':{family:'Cover',layout:'three-cards',maxBlocks:5},
+ // Knowledge · Skills · Attitude: up to a heading plus two outcomes per domain (3 × 3).
+ 'lesson-aims':{family:'Aims',layout:'three-cards',maxBlocks:9},
  'section-divider':{family:'Sections',layout:'hero',maxBlocks:4},
  'lead-in':{family:'Warm-up',layout:'media-left',maxBlocks:4},
  'vocabulary-presentation':{family:'Vocabulary',layout:'media-right',maxBlocks:5},

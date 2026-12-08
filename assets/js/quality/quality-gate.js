@@ -10,6 +10,16 @@ import {functionalSlideIssues} from '../authoring/functional-slide-library.js';
 import {layoutIssues} from '../authoring/visual-layout-editor.js';
 
 const hasAnswer=(a,t)=>{if(['mcq','multi-select','true-false','listening','video-question'].includes(t))return (a.answerKey||[]).length>0;if(t==='fill')return (a.items||[]).every(x=>(x.answers||[]).length);if(t==='matching')return (a.pairs||[]).length>0;if(t==='ordering')return (a.answerKey||[]).length>0;if(t==='categorising')return (a.items||[]).every(x=>x.category);return true};
+/* Is this open response marked? Explicit setting wins; otherwise writing/speaking are marked,
+ * discussion is marked only when it carries points. Poll, reveal, flashcards: never. */
+export function openResponseGraded(block){
+  const a=block?.activity||{};
+  if(a.assessment==='graded')return true;
+  if(a.assessment==='ungraded')return false;
+  if(['writing','speaking-record'].includes(block?.type))return true;
+  if(block?.type==='discussion')return Number(a.points||0)>0;
+  return false;
+}
 const pushDup=(issues,seen,id,where)=>{if(!id)return;if(seen.has(id))issues.push(['error',`${where}: duplicate id ${id}`]);else seen.add(id)};
 
 export function auditLesson(lesson={}){
@@ -53,7 +63,10 @@ export function auditLesson(lesson={}){
         if(!String(a.prompt||'').trim())issues.push(['error',`${where}: activity prompt missing`]);
         if(isObjectiveActivity(b.type)&&b.type!=='poll'&&!hasAnswer(a,b.type))issues.push(['error',`${where}: correct answer missing`]);
         if(isObjectiveActivity(b.type)&&Number(a.points||0)<=0)issues.push(['error',`${where}: objective activity points must be greater than 0`]);
-        if(['writing','discussion','speaking-record'].includes(b.type)&&!String(a.rubric||'').trim())issues.push(['warn',`${where}: rubric/criteria missing`]);
+        // Rubric only for responses that are actually marked: writing and speaking are marked
+        // unless set 'ungraded'; an open discussion is not marked unless set 'graded' or given points.
+        if(['writing','discussion','speaking-record'].includes(b.type)&&!String(a.rubric||'').trim()&&openResponseGraded(b))
+          issues.push(['warn',`${where}: marked open response needs rubric/criteria (or set Assessment to "Not graded")`]);
         if(['listening','video-question'].includes(b.type)){
           if(!a.media?.assetId&&!String(a.media?.src||'').trim())issues.push(['error',`${where}: activity media source missing`]);
           if(String(a.media?.src||'').trim()&&!a.media?.assetId)issues.push(['info',`${where}: use Media Asset ID for new interactive media`]);

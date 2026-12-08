@@ -5,6 +5,7 @@
 // Listing remains independent of the optional Blob package.
 import { getResearchDb, isBoundToExpectedPreviewDatabase } from '../server/_research-db.js';
 import { requireAuth, requireSameOrigin, getAuth } from '../server/_auth.js';
+import { readGrantedAsset } from '../server/authoring/media-grants.js';
 
 // Feature is OFF until private-store upload and callback are verified on Preview.
 const enabled=()=>process.env.STUDIO_MEDIA_UPLOAD_ENABLED==='true' && process.env.STUDIO_MEDIA_PRIVATE_STORE_VERIFIED==='true';
@@ -172,6 +173,8 @@ export default async function handler(req,res){
   if(req.method==='GET'&&req.query?.open){
    const id=String(req.query.open);
    const rows=await sql`SELECT blob_path,content_type,original_name FROM studio_media_v1 WHERE asset_id::text=${id} AND owner_id=${owner} AND status='active' LIMIT 1`;
+   // An Admin image handed over with a copied draft: readable through its grant only.
+   if(!rows.length){const granted=await readGrantedAsset(sql,{assetId:id,granteeId:owner});if(granted)rows.push(granted);}
    if(!rows.length)return err(res,404,'File not found');
    const {get}=await import('@vercel/blob');
    const range=documentMode&&String(req.headers.range||'');

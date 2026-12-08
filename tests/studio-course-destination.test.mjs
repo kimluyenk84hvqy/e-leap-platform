@@ -6,6 +6,7 @@ import {createWorkspaceIndex} from '../assets/js/authoring/course-workspaces.mjs
 import {destinationFromLessonShell,sameDestination} from '../assets/js/authoring/course-destination.js';
 import {validateNativePackage} from '../assets/js/authoring/native-blueprint.js';
 import {courseProfileById,validateCourseIdentity,skillTagIssues} from '../assets/js/authoring/course-profile-registry.js';
+import * as mediaGrants from '../server/authoring/media-grants.js';
 const {SourceTextModule,SyntheticModule}=vm;
 if(!SourceTextModule)throw Error('Run with node --experimental-vm-modules');
 
@@ -59,7 +60,9 @@ async function draftHandler(){
   const mocks={
     '../_research-db.js':{getResearchDb:()=>sql,isBoundToExpectedPreviewDatabase:()=>true},
     '../_auth.js':{requireSameOrigin:()=>true,requireAuth:async(req,res)=>req.actor},
-    '../../assets/js/authoring/course-profile-registry.js':{courseProfileById,validateCourseIdentity,skillTagIssues}
+    '../../assets/js/authoring/course-profile-registry.js':{courseProfileById,validateCourseIdentity,skillTagIssues},
+    './studio-entitlement.js':{studioPermissions:()=>['studio:edit']},
+    './media-grants.js':mediaGrants
   };
   const context=vm.createContext({process:{env:{VERCEL_ENV:'preview'}},console,Buffer});
   const module=new SourceTextModule(source,{context});const cache=new Map();

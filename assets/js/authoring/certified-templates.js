@@ -76,7 +76,9 @@ const VAGUE_GOAL=/^(?:identify|describe|explain|apply|use|interpret|demonstrate|
 const placeholder=/\b(?:lorem ipsum|your text here|insert|add an image|test image|example\.com|example\.org|placeholder)\b/i;
 export const isSupportedImageSource=src=>MEDIA_SOURCE.test(String(src||'').trim())&&!srcBad.test(src)&&!placeholder.test(src);
 
-const bloom=/^(define|identify|describe|explain|compare|classify|recognize|recognise|apply|use|interpret|analyse|analyze|evaluate|construct|formulate|demonstrate|produce|present|collaborate|participate|justify|support|share|reflect|respond|respect|contribute|show|select|distinguish|summarize|summarise|organize|organise|discuss)\b/i;
+// Bloom verbs plus observable language-skill performances used in ELT outcomes
+// (scan, skim, match, complete, order, paraphrase, pronounce, write, speak…).
+const bloom=/^(define|identify|describe|explain|compare|classify|recognize|recognise|apply|use|interpret|analyse|analyze|evaluate|construct|formulate|demonstrate|produce|present|collaborate|participate|justify|support|share|reflect|respond|respect|contribute|show|select|distinguish|summarize|summarise|organize|organise|discuss|list|name|recall|state|form|scan|skim|match|complete|order|sequence|categorise|categorize|paraphrase|predict|infer|locate|find|read|listen|write|speak|say|ask|answer|give|talk|pronounce|spell|transform|rewrite|correct|express|exchange|negotiate|role-play|value|appreciate|cooperate|work)\b/i;
 export function makeCertifiedTemplate(family){
  const spec=CERTIFIED_TEMPLATES[family];if(!spec)return null;
  const values=Object.fromEntries(Object.keys(spec.slots).map(k=>[k,'']));
@@ -160,6 +162,41 @@ export function draftSourceFromScreen(screen,family){
    const found=blocks.find(b=>b.content?.aimSlot===key);
    if(found)data.values[key]=found.content?.text||'';
   }
+  // Slides written as labelled sections ("Knowledge" / "Skills" / "Attitude(s)" headings or
+  // "Knowledge: …" lines) map deterministically. A domain is filled only when it has exactly
+  // two outcomes; otherwise its slots stay empty with a note, so nothing is guessed or dropped.
+  const untagged=!blocks.some(b=>b.content?.aimSlot);
+  if(untagged){
+   const parsed=parseAimsSections(blocks);
+   data.mappingNotes=parsed.notes;
+   for(const domain of ['knowledge','skills','attitudes']){
+    const items=parsed.domains[domain];
+    if(items.length===2){data.values[domain+'1']=items[0];data.values[domain+'2']=items[1];}
+   }
+  }
  }
  return data;
+}
+
+// A heading on its own line, or followed by ':' '·' '-' — never a sentence such as 'Knowledge of …'.
+const DOMAIN=/^\s*(?:\d+[.)]\s*)?(knowledge|skills?|attitudes?)\s*(?:$|[:·\-–—]\s*(.*)$)/i;
+const domainKey=word=>/^k/i.test(word)?'knowledge':/^s/i.test(word)?'skills':'attitudes';
+const BULLET=/^\s*(?:[•\-–—*▪◦]|\d+[.)])\s*/;
+/* Reads Knowledge · Skills · Attitude sections from a slide's text blocks, in order. */
+export function parseAimsSections(blocks=[]){
+ const domains={knowledge:[],skills:[],attitudes:[]},notes=[];let current=null,lead=0;
+ const lines=(blocks||[]).filter(b=>b?.type==='text'&&b.audience!=='teacher'&&b.audience!=='internal')
+  .flatMap(b=>String(b.content?.text||'').split(/\n+/));
+ for(const raw of lines){
+  const line=raw.replace(/\s+/g,' ').trim();if(!line)continue;
+  const m=DOMAIN.exec(line);
+  if(m){current=domainKey(m[1]);const rest=String(m[2]||'').replace(BULLET,'').trim();if(rest)domains[current].push(rest);continue;}
+  if(!current){lead++;continue;} // title / "By the end of the lesson…" lines before the first domain
+  domains[current].push(line.replace(BULLET,'').trim());
+ }
+ for(const [domain,items] of Object.entries(domains)){
+  if(items.length!==2)notes.push(domain+': found '+items.length+' outcome'+(items.length===1?'':'s')+' (template needs exactly 2) — fill or edit these two slots by hand.');
+ }
+ if(!Object.values(domains).some(x=>x.length))notes.splice(0,notes.length,'No Knowledge / Skills / Attitude headings found; fill the six slots from the original aims.');
+ return {domains,notes,leadLines:lead};
 }

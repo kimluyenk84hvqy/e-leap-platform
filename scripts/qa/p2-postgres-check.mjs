@@ -25,6 +25,7 @@ import {randomUUID} from 'node:crypto';
 import {neon,neonConfig,Client} from '@neondatabase/serverless';
 import {recordCoursePublication} from '../../server/authoring/course-publication.js';
 import {issueVersionReceipt,lessonForVersion} from '../../server/research/lesson-version.js';
+import {copyDraftToTeacher} from '../../server/authoring/lessons.js';
 
 const PREVIEW_ENDPOINT='ep-square-term-b35ucjfc';
 const url=process.env.ELEAP_QA_BRANCH_DATABASE_URL,expected=String(process.env.ELEAP_QA_EXPECT_ENDPOINT||'').trim();
@@ -116,7 +117,7 @@ async function cleanup(){
   await sql`DELETE FROM classes WHERE class_id=${rows.classId}`;
   await sql`DELETE FROM studio_course_publication_versions_v1 WHERE shell_id IN (${SHELL},${SHELL2})`;
   await sql`DELETE FROM studio_course_publications_v1 WHERE shell_id IN (${SHELL},${SHELL2})`;
-  await sql`DELETE FROM studio_lesson_drafts_v1 WHERE lesson_id=${DRAFT}`;
+  await sql`DELETE FROM studio_lesson_drafts_v1 WHERE lesson_id=${DRAFT} OR lesson_id LIKE ${DRAFT+'-t%'}`;
   await sql`DELETE FROM auth_users WHERE user_id IN (${ids.teacherAuth},${ids.otherTeacherAuth},${ids.studentA},${ids.studentB})`;
   await sql`DELETE FROM users WHERE external_auth_id IN (${ids.teacherAuth},${ids.studentA},${ids.studentB},${ids.otherTeacherAuth})`;
 }
@@ -239,6 +240,21 @@ try{
   check('20 CSV files contain no Student ID, name or B\'s data',
     !csvText.includes(rows.codeA)&&!csvText.includes(rows.codeB)&&!csvText.includes('QA P2 A')&&!csvText.includes('QA P2 B')&&
     ![...subCsv.records,...evCsv.records].some(r=>r.submission_id&&!subCsv.records.some(s=>s.submission_id===r.submission_id)));
+
+  // 21. Hand-over: an Admin copies the published draft to a Teacher; the copy takes the slot
+  //     over once (real SQL lineage rule); the original can no longer overwrite it.
+  const handed={code:0,body:null,status(n){this.code=n;return this},json(b){this.body=b;return this}};
+  await copyDraftToTeacher(sql,{role:'admin',user_id:ids.teacherAuth},{draftId:DRAFT,teacherEmail:'qa-p2-o-'+run+'@example.invalid'},handed,
+    {env:{STUDIO_EDITOR_EMAILS:'qa-p2-o-'+run+'@example.invalid'}});
+  const copyId=handed.body?.draftId;
+  const takeover=copyId?await recordCoursePublication(sql,{ownerId:ids.otherTeacherAuth,draftId:copyId,revision:1,shellId:SHELL,slot:{}},{gate:()=>[]}):{ok:false};
+  const [now]=await sql`SELECT draft_id,published_by FROM studio_course_publications_v1 WHERE shell_id=${SHELL}`;
+  const [hist]=await sql`SELECT count(DISTINCT draft_id)::int AS drafts FROM studio_course_publication_versions_v1 WHERE shell_id=${SHELL}`;
+  await setDraft(4,{...R3,title:'QA P2 R4 '+run});
+  const back=await publish(4);
+  check('21 hand-over: Teacher copy publishes over the Admin publication; history keeps both drafts; the original cannot take it back',
+    handed.code===201&&takeover.ok===true&&now.draft_id===copyId&&String(now.published_by)===ids.otherTeacherAuth&&hist.drafts===2&&back.ok===false,
+    JSON.stringify({copy:handed.code,takeover:takeover.ok,current:now?.draft_id===copyId,historyDrafts:hist?.drafts,originalBack:back.ok}));
 }catch(error){
   check('script error',false,error?.code||error?.message);
 }finally{

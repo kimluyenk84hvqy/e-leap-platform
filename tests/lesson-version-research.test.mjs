@@ -16,6 +16,7 @@ import {COURSE_PROFILES} from '../assets/js/authoring/course-profile-registry.js
 import {resolveCourseSlot} from '../server/authoring/course-slots.js';
 import {studioPermissions} from '../server/authoring/studio-entitlement.js';
 import {projectCourseLesson,checkCourseActivity,courseImage} from '../server/authoring/course-learner.js';
+import * as mediaGrants from '../server/authoring/media-grants.js';
 const {SourceTextModule,SyntheticModule}=vm;
 process.env.RESEARCH_PSEUDONYM_KEY='test-key';
 const {issueVersionReceipt,readVersionReceipt}=lessonVersion;
@@ -61,12 +62,13 @@ function database(){
     if(q.startsWith('SELECT lesson,published_by,draft_id,draft_revision,published_at FROM studio_course_publications_v1'))return db.current?[db.current]:[];
     if(q.startsWith('SELECT draft_id,draft_revision,lesson,published_by FROM studio_course_publications_v1'))return db.current?[db.current]:[];
     if(q.startsWith('SELECT lesson,published_by FROM studio_course_publications_v1'))return db.current?[db.current]:[];
+    if(q.startsWith('SELECT lesson,published_by,draft_id FROM studio_course_publications_v1'))return db.current?[db.current]:[];
     if(q.startsWith('SELECT lesson,draft_revision FROM studio_course_publications_v1'))return db.current?[db.current]:[];
     if(q.startsWith('SELECT lesson,published_by FROM studio_course_publication_versions_v1')){
       if(!db.historyTable)throw missing();
       return db.history.filter(h=>h.draft_id===v[1]&&h.draft_revision===v[2]).map(h=>({lesson:h.lesson,published_by:h.published_by}));
     }
-    if(q.startsWith('SELECT blob_path,content_type FROM studio_media_v1')){const m=db.media.get(v[0]);return m&&v[1]===TEACHER.user_id?[m]:[];}
+    if(q.startsWith('SELECT m.blob_path,m.content_type FROM studio_media_v1 m')){const m=db.media.get(v[0]);return m&&v[1]===TEACHER.user_id?[m]:[];}
     throw Error('Unexpected SQL '+q);
   };
   return {db,sql};
@@ -80,6 +82,7 @@ async function load(store,actor){
     '../_research-db.js':{getResearchDb:()=>store.sql,isBoundToExpectedPreviewDatabase:()=>true},
     './course-publication.js':{recordCoursePublication:(sql,args)=>recordCoursePublication(sql,args,{gate:()=>[]})},
     './studio-entitlement.js':{studioPermissions},
+    './media-grants.js':mediaGrants,
     './course-slots.js':{resolveCourseSlot},
     './course-learner.js':{courseImage,projectCourseLesson,checkCourseActivity},
     '../content/catalog.js':{loadOverlay:async()=>({shells:[]})},

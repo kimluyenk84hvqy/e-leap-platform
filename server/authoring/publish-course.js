@@ -4,6 +4,7 @@ import {recordCoursePublication} from './course-publication.js';
 import {studioPermissions} from './studio-entitlement.js';
 
 import {courseImage, projectCourseLesson, checkCourseActivity} from './course-learner.js';
+import {readPublishedAsset} from './media-grants.js';
 import {resolveCourseSlot} from './course-slots.js';
 import {loadOverlay} from '../content/catalog.js';
 import {issueVersionReceipt,readVersionReceipt,lessonForVersion} from '../research/lesson-version.js';
@@ -78,14 +79,15 @@ async function readPublication(req,res){
         const revision=Number(req.query.revision),draftId=String(req.query.draftId||'');
         if(!Number.isSafeInteger(revision)||revision<1||!/^[a-zA-Z0-9_-]{4,120}$/.test(draftId))return res.status(404).end();
         source=await lessonForVersion(sql,{shellId,draftId,revision});
+        if(source)source={...source,draftId};
       }else{
-        const [cur]=await sql`SELECT lesson,published_by FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
-        source=cur?{lesson:cur.lesson,publishedBy:cur.published_by}:null;
+        const [cur]=await sql`SELECT lesson,published_by,draft_id FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
+        source=cur?{lesson:cur.lesson,publishedBy:cur.published_by,draftId:cur.draft_id}:null;
       }
       if(!source||!courseImage(source.lesson,id))return res.status(404).end();
       // An image the teacher later archived in the media library stays readable for the version that used it.
-      const [asset]=await sql`SELECT blob_path,content_type FROM studio_media_v1
-        WHERE asset_id::text=${id} AND owner_id=${source.publishedBy} AND status IN ('active','archived')`;
+      // Owner, or a read grant made for exactly this version's draft (Admin hand-over).
+      const asset=await readPublishedAsset(sql,{assetId:id,publishedBy:source.publishedBy,draftId:source.draftId||''});
       if(!asset||!['image/jpeg','image/png','image/webp'].includes(asset.content_type))return res.status(404).end();
       const {get}=await import('@vercel/blob');
       const file=await get(asset.blob_path,{access:'private'});
