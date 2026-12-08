@@ -1,6 +1,7 @@
 import {requireAuth, requireSameOrigin} from '../_auth.js';
 import {getResearchDb, isBoundToExpectedPreviewDatabase} from '../_research-db.js';
 import {recordCoursePublication} from './course-publication.js';
+import {studioPermissions} from './studio-entitlement.js';
 
 import {courseImage, projectCourseLesson, checkCourseActivity} from './course-learner.js';
 
@@ -14,6 +15,20 @@ async function courseAccess(sql,user){
       AND c.status='active' AND c.course_id='objective-first-b2'
     LIMIT 1`;
   return Boolean(membership);
+}
+
+// Teachers publish only their own saved drafts, and only into a course they
+// actively teach. Admins keep unrestricted publication rights.
+export async function teacherOwnsCourse(sql,user){
+  if(user.role==='admin')return true;
+  if(user.role!=='teacher'||!studioPermissions(user).includes('studio:publish:b2'))return false;
+  const [owned]=await sql`SELECT 1 FROM classes
+    WHERE (teacher_id=${user.user_id} OR teacher_id IN (
+      SELECT user_id FROM users WHERE external_auth_id=${String(user.user_id)}
+    )) AND status='active'
+      AND course_id='objective-first-b2'
+    LIMIT 1`;
+  return Boolean(owned);
 }
 
 async function readPublication(req,res){
@@ -83,8 +98,8 @@ export default async function publishCourse(req, res) {
   }
   if(req.method==='GET')return readPublication(req,res);
   if(req.body?.action==='check')return checkActivity(req,res);
-  const admin = await requireAuth(req, res, ['admin']);
-  if (!admin) return;
+  const publisher = await requireAuth(req, res, ['admin','teacher']);
+  if (!publisher) return;
 
   const {draftId, revision, shellId} = req.body || {};
   if (typeof draftId !== 'string' || !/^[a-zA-Z0-9_-]{4,120}$/.test(draftId) ||
@@ -94,8 +109,12 @@ export default async function publishCourse(req, res) {
   }
 
   try {
-    const result = await recordCoursePublication(getResearchDb(), {
-      ownerId: admin.user_id, draftId, revision, shellId
+    const sql = getResearchDb();
+    if (!await teacherOwnsCourse(sql, publisher)) {
+      return res.status(403).json({ok: false, error: 'B2 publication permission and an active Objective First B2 class taught by you are required to publish.'});
+    }
+    const result = await recordCoursePublication(sql, {
+      ownerId: publisher.user_id, draftId, revision, shellId
     });
     if (result.ok) return res.status(200).json(result);
     if (result.code === 'QUALITY_GATE') {

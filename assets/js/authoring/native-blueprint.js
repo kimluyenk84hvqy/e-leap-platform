@@ -6,7 +6,8 @@ const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 const unique=a=>Array.isArray(a)&&a.length>0&&a.every(x=>typeof x==='string'&&x.trim())&&new Set(a).size===a.length;
 export function validateNativePackage(pkg,target){
  if(pkg?.schema!=='eleap-native-lesson-package-v1'||String(pkg.lessonNumber).toLowerCase()!==String(target.lessonNumber).toLowerCase())throw Error('Lesson identity mismatch.');
- if(pkg.courseProfileId&&pkg.courseProfileId!==target.courseProfileId)throw Error('Course identity mismatch.');
+ if(pkg.courseProfileId&&pkg.courseProfileId!==target.courseProfileId)throw Error('Course identity mismatch: package is for '+pkg.courseProfileId+', the open draft is '+target.courseProfileId+'.');
+ if(pkg.courseLessonKey&&target.courseLessonKey&&pkg.courseLessonKey!==target.courseLessonKey)throw Error('Course lesson mismatch: '+pkg.courseLessonKey+' cannot fill '+target.courseLessonKey+'.');
  if(typeof pkg.title!=='string'||!pkg.title.trim()||pkg.title.length>140)throw Error('Invalid title.');
  if(!Array.isArray(pkg.screens)||!pkg.screens.length||pkg.screens.length>80)throw Error('Invalid screens.');
  for(const s of pkg.screens){

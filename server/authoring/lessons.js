@@ -16,6 +16,9 @@ export function validateServerLesson(lesson){
  if(profile&&lesson.courseLabel!==profile.label)errors.push('Course name and ID mismatch');
  if(profile?.kind==='skills'&&validateCourseIdentity(lesson).some(e=>e.includes('Advanced Skills')))errors.push('Invalid Advanced Skills destination');
  if(profile?.kind!=='skills'&&lesson.advancedSkillId)errors.push('Skill path cannot be mixed with a textbook');
+ if(lesson.courseLessonKey!==undefined&&(typeof lesson.courseLessonKey!=='string'||
+   lesson.courseLessonKey.toLowerCase()!==`${lesson.courseProfileId}:${lesson.lessonNumber}`.toLowerCase()))
+  errors.push('Course lesson key must match the course and lesson number');
  try{if(JSON.stringify(lesson).length>350000)errors.push('Lesson exceeds 350 KB limit')}catch{errors.push('Lesson cannot be serialized')}
  return errors;
 }
@@ -37,10 +40,11 @@ export default async function handler(req,res){
     if(!rows.length)return fail(res,404,'Draft not found','NOT_FOUND');
     return res.status(200).json({ok:true,draft:rows[0].lesson,revision:rows[0].revision,savedAt:rows[0].updated_at});
    }
-   const rows=await sql`SELECT lesson_id,course_profile_id,advanced_skill_id,title,revision,updated_at
+   const rows=await sql`SELECT lesson_id,course_profile_id,advanced_skill_id,title,revision,updated_at,
+      lesson->>'lessonNumber' AS lesson_number,lesson->>'courseLessonKey' AS course_lesson_key
       FROM studio_lesson_drafts_v1 WHERE owner_user_id=${user.user_id}
       ORDER BY updated_at DESC LIMIT 30`;
-   return res.status(200).json({ok:true,drafts:rows.map(r=>({id:r.lesson_id,courseProfileId:r.course_profile_id,advancedSkillId:r.advanced_skill_id,title:r.title,revision:r.revision,savedAt:r.updated_at}))});
+   return res.status(200).json({ok:true,drafts:rows.map(r=>({id:r.lesson_id,courseProfileId:r.course_profile_id,lessonNumber:r.lesson_number||'',courseLessonKey:r.course_lesson_key||undefined,advancedSkillId:r.advanced_skill_id,title:r.title,revision:r.revision,savedAt:r.updated_at}))});
   }
   const lesson=req.body?.lesson,expected=req.body?.expectedRevision;
   const problems=validateServerLesson(lesson);
@@ -48,9 +52,14 @@ export default async function handler(req,res){
   if(!Number.isSafeInteger(expected)||expected<0)return fail(res,400,'Expected revision is required','REVISION_REQUIRED');
   const json=JSON.stringify(lesson);
   if(Buffer.byteLength(json,'utf8')>350000)return fail(res,413,'Draft exceeds 350 KB','TOO_LARGE');
-  const current=await sql`SELECT owner_user_id,revision FROM studio_lesson_drafts_v1 WHERE lesson_id=${lesson.id} LIMIT 1`;
+  const current=await sql`SELECT owner_user_id,revision,course_profile_id,lesson->>'lessonNumber' AS lesson_number,lesson->>'courseLessonKey' AS course_lesson_key FROM studio_lesson_drafts_v1 WHERE lesson_id=${lesson.id} LIMIT 1`;
   if(current.length){
    if(String(current[0].owner_user_id)!==String(user.user_id))return fail(res,404,'Draft not found','NOT_FOUND');
+   // A saved draft keeps its destination; a different course or lesson needs a new draft.
+   const was=current[0];
+   if(was.course_profile_id!==lesson.courseProfileId||(was.course_lesson_key&&was.course_lesson_key!==lesson.courseLessonKey)||
+      (was.lesson_number&&String(was.lesson_number).toLowerCase()!==String(lesson.lessonNumber||'').toLowerCase()))
+    return fail(res,409,'This draft belongs to '+was.course_profile_id+' '+(was.lesson_number||'')+'. Start a new draft for another destination.','DESTINATION_CHANGED');
    const rows=await sql`UPDATE studio_lesson_drafts_v1
      SET lesson=${json}::jsonb,title=${lesson.title},
        course_profile_id=${lesson.courseProfileId},advanced_skill_id=${lesson.advancedSkillId||null},

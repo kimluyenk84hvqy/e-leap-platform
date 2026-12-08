@@ -52,6 +52,7 @@ import {FUNCTION_SLIDES,createFunctionalSlide,renderFunctionalSlide,renderFuncti
 import {mountLayoutEditor,resetLayout,layoutSnapshot,createLayoutHistory,saveLayoutPreset,listLayoutPresets,applyLayoutPreset,setRegionBorder,borderForRegion,isTextLayoutRegion,textStyleForRegion,setRegionTextStyle,LAYOUT_TEXT_FONTS} from './authoring/visual-layout-editor.js';
 
 import {loadWorkspaceIndex,mountWorkspacePanel} from './authoring/workspace-panel.mjs';
+import {destinationFromLessonShell,sameDestination} from './authoring/course-destination.js';
 
 const root=document.getElementById('studio');
 let workspaceExpanded=false;
@@ -69,6 +70,8 @@ const qs=new URLSearchParams(location.search);
 const source=qs.get('source')||'';
 const requestedServerDraft=qs.get('serverDraft');
 const publishedCourseShell=qs.get('publishedCourse');
+const requestedLessonShell=/^[a-z0-9-]{6,80}$/.test(qs.get('lessonShell')||'')?qs.get('lessonShell'):null;
+let courseDestination=null;
 let openedServerDraftId=null,openedServerRevision=0;
 const esc=s=>String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
 const clone=modelClone;
@@ -178,6 +181,7 @@ if(publishedCourseShell!==null){
     }
     render();
     if(!source&&!localReviewId)refreshServerDrafts();
+    if(requestedLessonShell&&!source&&!localReviewId)openLessonShellDestination(requestedLessonShell);
     getPdfAiCapability().then(value=>{pdfAiCapability=value;render();}).catch(()=>{pdfAiCapability={configured:false,reason:'AI connection unavailable'};render();});
     restoreDocumentMedia();
     if(lesson.resourceBank)rehydrateResourceBank(lesson.resourceBank).then(()=>render()).catch(()=>status('Local resource assets unavailable; re-import Resource ZIP.'));
@@ -218,6 +222,39 @@ function restoreDocumentMedia(){
  }).catch(()=>status('Imported media could not be reopened from this device.'));
 }
 function markDirty(){dirty=true;status('Unsaved changes');clearTimeout(autosaveTimer);autosaveTimer=setTimeout(saveDraft,700)}
+/* Opened from Courses -> Lesson: reopen this teacher's server draft for exactly
+ * this (course, lesson) pair, or start a new draft bound to it. Never matches on
+ * the lesson number alone across courses. */
+async function openLessonShellDestination(shellId){
+ try{
+  const dest=destinationFromLessonShell(shellId,await loadWorkspaceIndex());
+  courseDestination=dest;
+  if(openedServerDraftId){
+   if(!sameDestination(lesson,dest))status('This saved draft belongs to '+(lesson.courseLabel||'another course')+' '+(lesson.lessonNumber||'')+', not '+dest.courseLabel+' '+dest.lessonNumber+'.');
+   render();return;
+  }
+  const drafts=await saveService.listDrafts().catch(()=>[]);
+  // The server copy is authoritative; a browser copy is only used when the server has none.
+  const match=drafts.find(d=>d.id===lesson.id&&sameDestination(d,dest))||drafts.find(d=>sameDestination(d,dest));
+  if(!match&&sameDestination(lesson,dest)){render();return;}
+  if(match){location.replace('./?serverDraft='+encodeURIComponent(match.id)+'&lessonShell='+encodeURIComponent(shellId));return;}
+  startCourseDraft({id:dest.courseProfileId,chosen:dest.lesson,ask:dirty});
+  status('New draft for '+dest.courseLabel+' · '+dest.lessonNumber+'. Save to keep it on the server.');
+ }catch(error){status('Cannot open this Courses lesson in Studio: '+error.message);}
+}
+function startCourseDraft({id,chosen,skill,ask=true}){
+  if(!canOpenStudio||source||qs.get('localReview')||qs.get('importFoundation')||lesson.resourceBank||lesson.screens?.some(s=>s.sourceReviewDraft)||!courseIsSelectable(id)||savingDraft||pendingSave||pdfAiBusy){status('Finish the current review or save before starting another lesson.');return false;}
+  if(id==='advanced-skills'?!skill||chosen:!chosen||skill)return false;
+  if(skill&&!ADVANCED_SKILL_PATHS.some(x=>x.id===skill))return false;
+  if(ask&&!confirm('Create a separate draft? The current draft will be preserved locally.'))return false;
+  try{snapshotDraft()}catch(e){status('Cannot preserve current draft: '+e.message);return false;}
+  clearTimeout(autosaveTimer);
+  const next=createCourseDraft(id,modelCreateLesson);
+  if(chosen){next.lessonNumber=chosen.id;next.title=chosen.unitTitle;next.courseLessonKey=chosen.key;}
+  if(skill){next.advancedSkillId=skill;next.courseLibraryShellId=skill;}
+  lesson=next;adaptivePlan=null;pdfAiFile=null;pdfAiExtracted=null;pdfAiSourceGate=null;pdfAiBatchPlan=null;pdfAiRights=false;pdfAiConsent=false;chatgptIncludeSource=false;chatgptApprovalNote='';chatgptResponseText='';chatgptApprovalChecks={source:false,media:false,activities:false};openedServerDraftId=null;openedServerRevision=0;selectedScreen=selectedBlock=0;draftKey=`e-leap-studio-v1:${lesson.id}`;
+  workspaceExpanded=false;markDirty();render();return true;
+}
 async function refreshServerDrafts(){
  try{serverDraftIndex=await saveService.listDrafts();render();}
  catch(error){status('Server draft list unavailable; local drafts remain accessible.');}
@@ -254,16 +291,24 @@ async function saveDraft(){
  }
 }
 let coursePublishPending=false;
-async function publishUnit4CourseDraft(){
+function unit4CourseSlot(){
  const slots={'U4.1':'objective-first-b2-u04-l01','U4.2':'objective-first-b2-u04-l02'};
  const shellId=lesson.courseProfileId==='objective-first-b2'&&slots[lesson.lessonNumber];
- if(!shellId||verifiedUser?.role!=='admin')return false;
+ const canPublish=verifiedUser?.role==='admin'||(
+  verifiedUser?.role==='teacher'&&teacherPermissions.includes('studio:publish:b2')
+ );
+ return shellId&&canPublish?shellId:false;
+}
+async function publishUnit4CourseDraft(){
+ const shellId=unit4CourseSlot();
+ if(!shellId)return false;
  if(coursePublishPending)return true;
  if(dirty||savingDraft||pendingSave){status('Finish saving the current draft before publishing.');return true;}
  const draftId=lesson.id;
  const revision=draftKey===`e-leap-studio-server-copy:${draftId}`
   ?openedServerRevision:Number(localStorage.getItem('e-leap-studio-server-revision:'+draftId));
  if(!Number.isSafeInteger(revision)||revision<1){status('Save the draft to Preview before publishing.');return true;}
+ if(!window.confirm('Publish to Objective First B2 → Unit 4 → '+lesson.lessonNumber+'?'))return true;
  coursePublishPending=true;
  try{
   status('Publishing the saved revision to Course B2…');
@@ -288,12 +333,12 @@ function render(){
     <header class="studio-topbar">
       <div class="studio-brand"><div class="studio-logo">E</div><div><b>E-LEAP Authoring Studio</b><small data-studio-status>${dirty?'Unsaved changes':'Draft ready'}</small></div></div>
       <div class="studio-top-actions">
-        <a class="studio-btn primary" href="./index.html?view=gallery" target="_blank" rel="noopener">Template Gallery & Review</a><a class="studio-btn" href="./index.html?view=foundation" target="_blank" rel="noopener">Foundation Lab</a><a class="studio-btn" href="./index.html?view=methods" target="_blank" rel="noopener">Teaching Combo Library</a><button class="studio-btn" data-open-template-gallery>Choose Template</button><button type="button" class="studio-btn" data-import-document>Import PDF / PPTX</button><label class="studio-btn" style="cursor:pointer">Import Resource Pack<input type="file" accept=".zip" data-import-resource style="display:none"></label><a class="studio-btn" href="../index.html">← Platform</a><a class="studio-btn" href="?pilot=life-u12" title="Open the canonical LIFE Unit 12 acceptance draft">LIFE U12 pilot</a><select class="studio-btn" data-open-draft aria-label="Open a saved Studio draft"><option value="">Open saved draft…</option>${[...new Map([...readDraftIndex(),...serverDraftIndex.map(d=>({...d,course:d.courseProfileId}))].map(d=>[d.id,d])).values()].map(d=>`<option value="${esc(d.id)}">${esc(d.course||d.courseProfileId)} · ${esc(d.title)}</option>`).join('')}</select><button class="studio-btn" data-new>New lesson</button><button class="studio-btn" data-duplicate-lesson>Duplicate</button><button class="studio-btn" data-toggle-properties aria-pressed="${propertiesVisible?'true':'false'}">${propertiesVisible?'Hide properties':'Show properties'}</button><button class="studio-btn" data-quality>Quality check</button><button class="studio-btn" data-export>Export JSON</button><button class="studio-btn" data-save>Save draft</button><button class="studio-btn primary" data-publish>${verifiedUser?.role==='admin'?'Publish candidate':'Request publish'}</button>
+        <a class="studio-btn primary" href="./index.html?view=gallery" target="_blank" rel="noopener">Template Gallery & Review</a><a class="studio-btn" href="./index.html?view=foundation" target="_blank" rel="noopener">Foundation Lab</a><a class="studio-btn" href="./index.html?view=methods" target="_blank" rel="noopener">Teaching Combo Library</a><button class="studio-btn" data-open-template-gallery>Choose Template</button><button type="button" class="studio-btn" data-import-document>Import PDF / PPTX</button><label class="studio-btn" style="cursor:pointer">Import Resource Pack<input type="file" accept=".zip" data-import-resource style="display:none"></label><a class="studio-btn" href="../index.html">← Platform</a><a class="studio-btn" href="?pilot=life-u12" title="Open the canonical LIFE Unit 12 acceptance draft">LIFE U12 pilot</a><select class="studio-btn" data-open-draft aria-label="Open a saved Studio draft"><option value="">Open saved draft…</option>${[...new Map([...readDraftIndex(),...serverDraftIndex.map(d=>({...d,course:d.courseProfileId}))].map(d=>[d.id,d])).values()].filter(d=>!lesson.courseProfileId||(d.courseProfileId||d.course)===lesson.courseProfileId).map(d=>`<option value="${esc(d.id)}">${esc(d.course||d.courseProfileId)} · ${esc(d.title)}</option>`).join('')}</select><button class="studio-btn" data-new>New lesson</button><button class="studio-btn" data-duplicate-lesson>Duplicate</button><button class="studio-btn" data-toggle-properties aria-pressed="${propertiesVisible?'true':'false'}">${propertiesVisible?'Hide properties':'Show properties'}</button><button class="studio-btn" data-quality>Quality check</button><button class="studio-btn" data-export>Export JSON</button><button class="studio-btn" data-save>Save draft</button><button class="studio-btn primary" data-publish>${verifiedUser?.role==='admin'||unit4CourseSlot()?'Publish candidate':'Request publish'}</button>
       </div>
     </header>
     <details class="studio-workspaces" style="padding:8px 12px" ${workspaceExpanded?'open':''}><summary>Course Workspaces</summary><div data-workspace-host></div></details>
     <div class="studio-layout ${propertiesVisible?'':'properties-collapsed'}">
-      <aside class="studio-left"><div class="studio-pane-head"><div><h2>Lesson</h2><small>${esc(lesson.lessonNumber||'')} · ${esc(lesson.title||'')}</small></div></div><div class="studio-arc-strip" aria-label="Lesson learning arc">${LEARNING_ARC.map(p=>`<span title="${esc(p.purpose)}" class="${phaseForScreen(s)===p.id?'active':''}">${esc(p.label)}</span>`).join('')}</div><div class="slide-list">${lesson.screens.map((x,i)=>slideItem(x,i)).join('')}</div><div class="left-footer"><button class="studio-btn primary" data-add-slide style="width:100%">+ Add slide</button></div></aside>
+      <aside class="studio-left"><div class="studio-pane-head"><div><h2>Lesson</h2><small data-studio-destination>${esc(lesson.courseLabel||'No course')} · ${esc(lesson.lessonNumber||'—')} · ${esc(lesson.title||'')}</small></div></div><div class="studio-arc-strip" aria-label="Lesson learning arc">${LEARNING_ARC.map(p=>`<span title="${esc(p.purpose)}" class="${phaseForScreen(s)===p.id?'active':''}">${esc(p.label)}</span>`).join('')}</div><div class="slide-list">${lesson.screens.map((x,i)=>slideItem(x,i)).join('')}</div><div class="left-footer"><button class="studio-btn primary" data-add-slide style="width:100%">+ Add slide</button></div></aside>
       <main class="studio-center">${previewRole==='presentation'?renderPresentationNavigation(selectedScreen,lesson.screens.length):''}<div class="canvas-toolbar"><div class="studio-preview-modes"><b style="font-size:13px">Preview as</b>${['teacher','admin','student','guest','presentation'].map(r=>`<button class="studio-btn ${previewRole===r?'primary':''}" data-preview-role="${r}" ${r==='presentation'&&['student','guest'].includes(previewRole)?'disabled':''}>${cap(r)}</button>`).join('')}</div><div class="studio-layout-tools">
  <button type="button" class="studio-btn ${layoutEditMode?'primary':''}" data-layout-toggle ${['student','guest','presentation'].includes(previewRole)?'disabled':''}>${layoutEditMode?'Finish layout':'Edit layout'}</button>
  ${layoutEditMode?`<button type="button" class="studio-btn" data-layout-guides>${layoutGuidesVisible?'Hide guides':'Show guides'}</button><label class="studio-border-control">Box border <select data-layout-border><option value="default">Template default</option><option value="none">No border</option><option value="solid">Solid border</option><option value="dashed">Dashed border</option></select></label>`:''}
@@ -325,18 +370,8 @@ function wireCourseWorkspaces(){
       registry:{...E_LEAP_ACTIVITY_TYPES,...TEACHING_COMBOS,...METHOD_COMBOS,...FUNCTION_SLIDES},
       canCreate:id=>!source&&!qs.get('localReview')&&!qs.get('importFoundation')&&!lesson.resourceBank&&!lesson.screens?.some(s=>s.sourceReviewDraft)&&courseIsSelectable(id),
       onCreate:({id,lesson:chosen,skill})=>{
-        if(!canOpenStudio||source||qs.get('localReview')||qs.get('importFoundation')||lesson.resourceBank||lesson.screens?.some(s=>s.sourceReviewDraft)||!courseIsSelectable(id)||savingDraft||pendingSave||pdfAiBusy){status('Finish the current review or save before starting another lesson.');return;}
         if(chosen){try{chosen=index.lesson(id,chosen.key)}catch(e){return;}}
-        if(id==='advanced-skills'?!skill||chosen:!chosen||skill)return;
-        if(skill&&!ADVANCED_SKILL_PATHS.some(x=>x.id===skill))return;
-        if(!confirm('Create a separate draft? The current draft will be preserved locally.'))return;
-        try{snapshotDraft()}catch(e){status('Cannot preserve current draft: '+e.message);return;}
-        clearTimeout(autosaveTimer);
-        const next=createCourseDraft(id,modelCreateLesson);
-        if(chosen){next.lessonNumber=chosen.id;next.title=chosen.unitTitle;}
-        if(skill){next.advancedSkillId=skill;next.courseLibraryShellId=skill;}
-        lesson=next;adaptivePlan=null;pdfAiFile=null;pdfAiExtracted=null;pdfAiSourceGate=null;pdfAiBatchPlan=null;pdfAiRights=false;pdfAiConsent=false;chatgptIncludeSource=false;chatgptApprovalNote='';chatgptResponseText='';chatgptApprovalChecks={source:false,media:false,activities:false};openedServerDraftId=null;openedServerRevision=0;selectedScreen=selectedBlock=0;draftKey=`e-leap-studio-v1:${lesson.id}`;
-        workspaceExpanded=false;markDirty();render();
+        startCourseDraft({id,chosen,skill});
       }
     })}).catch(e=>{started=false;if(host.isConnected)host.textContent='Course map unavailable. Close and reopen to retry.'});
   }if(panel.open)load();
@@ -561,7 +596,7 @@ function lessonProps(){
  ${active?.preferredMethods?.length?`<div class="helper">Methods to consider (subject to textbook analysis): ${esc(active.preferredMethods.join(' · '))}</div>`:''}
  ${field('Lesson title','lesson.title',lesson.title)}
  <div class="studio-field"><label>Course (managed by Course Profile)</label><input value="${esc(lesson.courseLabel||'')}" readonly aria-readonly="true"></div>
- ${field('Lesson no.','lesson.lessonNumber',lesson.lessonNumber||'')}</section><section class="property-section"><h3>Theme & typography</h3>${select('Theme preset','theme.preset',t.preset,Object.keys(THEMES))}${select('Font','theme.fontFamily',t.fontFamily,E_LEAP_ALLOWED_FONTS)}${select('Use as','lesson.deliveryPolicy',lesson.deliveryPolicy?.id||'practice',Object.keys(E_LEAP_DELIVERY_POLICIES))}<div class="field-row">${numField('Title size','theme.titleSize',t.titleSize,28,52)}${numField('Body size','theme.bodySize',t.bodySize,14,26)}</div><div class="field-row">${colorField('Text','theme.textColor',t.textColor)}${colorField('Accent','theme.accentColor',t.accentColor)}</div>${colorField('Background','theme.backgroundColor',t.backgroundColor)}<div class="token-note">Default styling is inherited by every slide. Use overrides only when necessary so lessons stay consistent.</div></section>`}
+ ${(lesson.courseLessonKey?`<div class="studio-field"><label>Lesson no.</label><input value="${esc(lesson.lessonNumber||'')}" readonly title="Bound to ${esc(lesson.courseLessonKey)}. Start a new draft from the course map to change destination."></div>`:field('Lesson no.','lesson.lessonNumber',lesson.lessonNumber||''))}</section><section class="property-section"><h3>Theme & typography</h3>${select('Theme preset','theme.preset',t.preset,Object.keys(THEMES))}${select('Font','theme.fontFamily',t.fontFamily,E_LEAP_ALLOWED_FONTS)}${select('Use as','lesson.deliveryPolicy',lesson.deliveryPolicy?.id||'practice',Object.keys(E_LEAP_DELIVERY_POLICIES))}<div class="field-row">${numField('Title size','theme.titleSize',t.titleSize,28,52)}${numField('Body size','theme.bodySize',t.bodySize,14,26)}</div><div class="field-row">${colorField('Text','theme.textColor',t.textColor)}${colorField('Accent','theme.accentColor',t.accentColor)}</div>${colorField('Background','theme.backgroundColor',t.backgroundColor)}<div class="token-note">Default styling is inherited by every slide. Use overrides only when necessary so lessons stay consistent.</div></section>`}
 function slideProps(){const s=currentScreen();return `<section class="property-section"><h3>Current slide</h3>${select('Teaching phase','screen.learningPhase',phaseForScreen(s),LEARNING_ARC.map(p=>p.id))}${field('Stage','screen.stage',s.stage||'')}${field('Title','screen.title',s.title||'')}${area(s.combo?'Instruction for current step':'Instruction for learners','screen.instruction',s.instruction||'')}${area('Teacher notes (not shown to learners)','screen.teacherNotes',s.teacherNotes||'')}${variantOptions(s.templateId)?select('Visual design','screen.visualVariant',s.visualVariant||Object.keys(variantOptions(s.templateId))[0],Object.keys(variantOptions(s.templateId))):select('Layout','screen.layout',s.layout||'standard',E_LEAP_LAYOUT_IDS)}<div class="studio-inline-actions"><button class="studio-btn" data-slide-up ${selectedScreen===0?'disabled':''}>↑</button><button class="studio-btn" data-slide-down ${selectedScreen===lesson.screens.length-1?'disabled':''}>↓</button><button class="studio-btn" data-duplicate-slide>Duplicate</button><button class="studio-btn danger" data-delete-slide ${lesson.screens.length===1?'disabled':''}>Delete</button></div></section>`}
 function blockProps(){const b=currentBlock();if(!b)return '';const active=activeComboBlocks(currentScreen());let body=`<section class="property-section"><h3>Selected block</h3>${currentScreen().sourceReviewDraft?'':`<label>Content block <select data-edit-block>${currentScreen().blocks.map((x,i)=>active.includes(x)?`<option value="${i}" ${i===selectedBlock?'selected':''}>${i+1}. ${esc(typeLabel(x.type))} · ${esc(String(x.activity?.prompt||x.content?.caption||x.content?.text||'').slice(0,70))}</option>`:'').join('')}</select></label>`}<div class="helper">${esc(typeLabel(b.type))}</div>`;
   if(b.type==='text')body+=area('Text','block.content.text',b.content?.text||'')+select('Text role','block.content.role',b.content?.role||'body',['institution','faculty','eyebrow','display','h1','h2','instruction','body','answer','caption']);
@@ -1364,7 +1399,7 @@ function applyPath(path,value){
   if(path==='screen.visualVariant'){const result=setVisualVariant(currentScreen(),value);if(result.ok){lesson.screens[selectedScreen]=result.screen;render()}return}
   if(path==='lesson.deliveryPolicy'){lesson.deliveryPolicy=normaliseDeliveryPolicy({id:value});render();return}
   const b=currentBlock(),a=b?.activity;
-  if(path==='lesson.title')lesson.title=value;else if(path==='lesson.courseLabel')return;else if(path==='lesson.lessonNumber')lesson.lessonNumber=value;
+  if(path==='lesson.title')lesson.title=value;else if(path==='lesson.courseLabel')return;else if(path==='lesson.lessonNumber'){if(lesson.courseLessonKey)return;lesson.lessonNumber=value;}
   if(['lesson.title','lesson.lessonNumber'].includes(path)&&lesson.screens?.[0])syncCoverMetadata(lesson.screens[0],lesson,{initial:true});
   if(path.startsWith('theme.'))lesson.theme[path.split('.')[1]]=value;else if(path==='screen.stage')currentScreen().stage=value;else if(path==='screen.learningPhase')currentScreen().learningPhase=value;else if(path==='screen.title')currentScreen().title=value;else if(path==='screen.instruction'){const s=currentScreen(),step=comboStep(s);s.instruction=value;if(step&&!s.sourceReviewDraft)step.instruction=value;}else if(path==='screen.teacherNotes')currentScreen().teacherNotes=value;else if(path==='screen.layout')currentScreen().layout=value;
   else if(path==='block.content.text')b.content.text=value;else if(path==='block.content.role')b.content.role=value;else if(path.startsWith('block.content.'))b.content[path.split('.')[2]]=value;

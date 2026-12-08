@@ -2,6 +2,7 @@
 from base64 import b64decode
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from os import environ
 from pathlib import Path
 from threading import Thread
 from urllib.parse import urlencode
@@ -10,6 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 PIXEL = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lKcAAAAASUVORK5CYII=")
+PUBLISHER = environ.get("S81_PUBLISHER", "admin")  # admin or teacher
 SLOTS = {f"objective-first-b2-u04-l0{i}": f"U4.{i}" for i in (1, 2)}
 
 
@@ -26,7 +28,7 @@ def run(browser, origin):
         }
         context = browser.new_context(service_workers="block")
         page = context.new_page()
-        role = "admin"
+        role = PUBLISHER
 
         def api(route):
             nonlocal role
@@ -38,7 +40,8 @@ def run(browser, origin):
                 if not role:
                     return route.fulfill(status=401, json=denied)
                 return route.fulfill(json={"ok": True, "user": {
-                    "role": role, "user_id": "synthetic-" + role, "display_name": "Course QA"
+                    "role": role, "user_id": "synthetic-" + role, "display_name": "Course QA",
+                    "permissions": ["studio:edit", "studio:publish:b2"]
                 }})
             if url.startswith("/api/auth/student"):
                 if request.method == "POST":
@@ -60,7 +63,7 @@ def run(browser, origin):
                         return route.fulfill(json={"ok": True, "score": {
                             "correctCount": 1, "answeredCount": 1, "totalCount": 1
                         }})
-                    assert role == "admin" and payload == {
+                    assert role == PUBLISHER and payload == {
                         "draftId": draft_id, "revision": 1, "shellId": slot
                     }
                     publications[slot] = title
@@ -85,6 +88,11 @@ def run(browser, origin):
 
         context.route(origin + "/api/**", api)
         page.goto(origin + "/studio/?serverDraft=" + draft_id, wait_until="domcontentloaded")
+        def confirm_publish(dialog):
+            assert dialog.message == "Publish to Objective First B2 → Unit 4 → " + code + "?"
+            dialog.accept()
+
+        page.once("dialog", confirm_publish)
         page.get_by_role("button", name="Publish candidate", exact=True).click()
         expect(page.get_by_text("Course B2 publication saved.", exact=True)).to_be_visible()
 
@@ -98,6 +106,8 @@ def run(browser, origin):
         page.get_by_role("button", name="Unit 4 published", exact=False).click()
         page.get_by_role("button", name=code + " · Lesson", exact=False).click()
         page.get_by_role("link", name=title, exact=True).click()
+        page.get_by_role("heading", name=code + " · " + title, exact=True).wait_for()
+        page.reload(wait_until="domcontentloaded")  # learner state must survive a reload
         page.get_by_role("heading", name=code + " · " + title, exact=True).wait_for()
         page.wait_for_function("document.querySelector('img[alt=\"QA image\"]')?.naturalWidth === 1")
         page.get_by_role("combobox", name="Choose an answer", exact=True).select_option("1")

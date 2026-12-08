@@ -18,7 +18,7 @@ function harness(){
   if(q.includes('SELECT lesson_id,course_profile_id,advanced_skill_id')){
    return [...rows.entries()].filter(([,row])=>row.owner===params[0]).map(([id,row])=>({lesson_id:id,course_profile_id:row.course,advanced_skill_id:row.skill,title:row.title,revision:row.revision,updated_at:row.updated}));
   }
-  if(q.includes('SELECT owner_user_id,revision')){const row=rows.get(params[0]);return row?[{owner_user_id:row.owner,revision:row.revision}]:[];}
+  if(q.includes('SELECT owner_user_id,revision')){const row=rows.get(params[0]);return row?[{owner_user_id:row.owner,revision:row.revision,course_profile_id:row.course,lesson_number:row.lesson.lessonNumber,course_lesson_key:row.lesson.courseLessonKey}]:[];}
   if(q.startsWith('INSERT INTO studio_lesson_drafts_v1')){
    const [id,owner,course,skill,title,json]=params;if(rows.has(id))return [];
    const row={owner,course,skill,title,lesson:JSON.parse(json),revision:1,updated:new Date().toISOString()};rows.set(id,row);return [{revision:1,updated_at:row.updated}];

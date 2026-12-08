@@ -15,9 +15,14 @@ export function publicationBlockers(shellId, lesson) {
       lesson.lessonNumber !== slots.get(shellId)) {
     return ['The draft does not match the selected Course B2 lesson.'];
   }
+  if (lesson.courseLessonKey && lesson.courseLessonKey !== `objective-first-b2:${slots.get(shellId)}`) {
+    return ['The draft does not match the selected Course B2 lesson.'];
+  }
 
+  // Same rule as the Studio Quality Gate: AI-assisted drafts need the recorded
+  // teacher review; a lesson authored directly by the teacher does not.
   const review = lesson.assistedAuthoring;
-  if (review?.teacherApproved !== true || review?.sourceVerified !== true) {
+  if (review && (review.teacherApproved !== true || review.sourceVerified !== true)) {
     problems.push('Original source, answers and media require teacher review.');
   }
 
