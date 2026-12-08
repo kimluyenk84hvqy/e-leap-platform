@@ -96,17 +96,17 @@
 .method-template-canvas .method-slot strong{font-size:clamp(17px,2.15cqw,var(--combo-body-size,27px));line-height:1.25;color:var(--combo-body-color,#203A30);font-weight:750}
 .method-template-canvas .method-slot span{font-size:clamp(15px,1.7cqw,var(--combo-label-size,18px));color:#406451}
 .method-template-canvas .method-slot[data-method-slot="instruction"] strong,
-.method-template-canvas .method-slot[data-method-slot="guidedSteps"] strong{font-size:clamp(21px,2.45cqw,var(--combo-instruction-size,30px));color:var(--combo-instruction-color,#193D2D)}
+.method-template-canvas .method-slot[data-method-slot="guidedSteps"] strong{font-size:var(--eleap-type-instruction);color:var(--combo-instruction-color,#193D2D)}
 .method-template-canvas .method-slot[data-method-slot="sourceMaterial"] strong,
 .method-template-canvas .method-slot[data-method-slot="learnerResponse"] strong{font-size:clamp(20px,2.45cqw,var(--combo-question-size,32px))}
 .method-template-canvas .method-slot[data-method-slot="sentenceSupport"]{background:#eaf5ed}
 .method-template-canvas .method-slot[data-method-slot="sentenceSupport"] strong{font-size:clamp(20px,2.3cqw,var(--combo-support-size,27px));color:#174F37}
 .method-template-canvas .method-slot[data-method-slot="answerKey"]{background:var(--combo-key-bg,#D4F28B);border:2px solid #5a9c38}
-.method-template-canvas .method-slot[data-method-slot="answerKey"] strong{font-size:clamp(23px,3.09cqw,var(--combo-key-size,34px));color:var(--combo-key-color,#103B2B);font-weight:800}
+.method-template-canvas .method-slot[data-method-slot="answerKey"] strong{font-size:var(--eleap-type-key);color:var(--combo-key-color,#103B2B);font-weight:800}
 .method-template-canvas .method-slot[data-method-slot="evidence"],
 .method-template-canvas .method-slot[data-method-slot="why"]{background:#edf8ee}
 .method-template-canvas .method-slot[data-method-slot="evidence"] strong,
-.method-template-canvas .method-slot[data-method-slot="why"] strong{font-size:clamp(20px,2.27cqw,var(--combo-evidence-size,25px));color:var(--combo-evidence-color,#174B35)}
+.method-template-canvas .method-slot[data-method-slot="why"] strong{font-size:var(--eleap-type-evidence);color:var(--combo-evidence-color,#174B35)}
 .method-template-canvas .combo-step-button{font-size:clamp(16px,1.73cqw,var(--combo-nav-size,19px));color:var(--combo-nav-color,#194E36)}
 .method-template-canvas .combo-step-button.active{color:#fff}
 .method-template-canvas .method-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
@@ -131,10 +131,10 @@
  font-size:clamp(32px,3.6vw,var(--combo-title-size));color:#113D2B;font-weight:800
 }
 .lesson-canvas:is(.template-reading-task,.template-listening-task,.template-speaking-task,.template-vocabulary-presentation,.template-grammar-presentation,.template-controlled-practice,.template-consolidation) .canvas-instruction{
- font-size:clamp(22px,2.1vw,30px);color:#193D2D;font-weight:700
+ font-size:var(--eleap-type-instruction);color:#193D2D;font-weight:700
 }
 .lesson-canvas:is(.template-reading-task,.template-listening-task,.template-speaking-task,.template-vocabulary-presentation,.template-grammar-presentation,.template-controlled-practice,.template-consolidation) .activity-prompt{
- font-size:clamp(23px,2.25vw,var(--combo-question-size));color:#173F2E;font-weight:800
+ font-size:var(--eleap-type-question);color:#173F2E;font-weight:800
 }
 .lesson-canvas:is(.template-reading-task,.template-listening-task,.template-speaking-task,.template-vocabulary-presentation,.template-grammar-presentation,.template-controlled-practice,.template-consolidation) .option-demo,
 .lesson-canvas:is(.template-reading-task,.template-listening-task,.template-speaking-task,.template-vocabulary-presentation,.template-grammar-presentation,.template-controlled-practice,.template-consolidation) .studio-text-role.role-body{
@@ -142,7 +142,7 @@
 }
 .lesson-canvas:is(.template-reading-task,.template-listening-task,.template-speaking-task,.template-vocabulary-presentation,.template-grammar-presentation,.template-controlled-practice,.template-consolidation) .studio-text-role.role-answer,
 .lesson-canvas:is(.template-reading-task,.template-listening-task,.template-speaking-task,.template-vocabulary-presentation,.template-grammar-presentation,.template-controlled-practice,.template-consolidation) .cert-revealed-key{
- font-size:clamp(27px,2.55vw,var(--combo-key-size));color:var(--combo-key-color);background:var(--combo-key-bg);font-weight:800
+ font-size:var(--eleap-type-key);color:var(--combo-key-color);background:var(--combo-key-bg);font-weight:800
 }
 
 /* Additional standalone lesson-cover / consolidation / thank-you slide families. */
@@ -214,20 +214,20 @@
 
 /* S3.6: standard Studio presentation preview only; no runtime changes. */
 .lesson-canvas.auditorium-preview .canvas-title{font-size:var(--aud-title,54px);font-weight:800;color:var(--aud-deep,#073326)}
-.lesson-canvas.auditorium-preview .canvas-instruction{font-size:var(--aud-instruction,32px);font-weight:600;color:var(--aud-ink,#101b16)}
+.lesson-canvas.auditorium-preview .canvas-instruction{font-size:var(--eleap-type-instruction);font-weight:600;color:var(--aud-ink,#101b16)}
 .lesson-canvas.auditorium-preview .canvas-body{font-size:var(--aud-body,30px);line-height:1.45;color:var(--aud-ink,#101b16);overflow-wrap:anywhere}
-.lesson-canvas.auditorium-preview .activity-prompt{font-size:var(--aud-body,30px)}
+.lesson-canvas.auditorium-preview .activity-prompt{font-size:var(--eleap-type-question)}
 .lesson-canvas.auditorium-preview .block h3{font-size:var(--aud-section,35px)}
-.lesson-canvas.auditorium-preview.template-reading-task .studio-text-role.role-body{font-size:var(--aud-reading,29px);line-height:1.55}
+.lesson-canvas.auditorium-preview.template-reading-task .studio-text-role.role-body{font-size:var(--eleap-type-passage);line-height:1.55}
 .lesson-canvas.auditorium-preview .evidence-actions button,.lesson-canvas.auditorium-preview .combo-step-button{font-size:var(--aud-control,21px)}
-.lesson-canvas.auditorium-preview .studio-evidence-note{font-size:var(--aud-why,29px);color:#123b25}
+.lesson-canvas.auditorium-preview .studio-evidence-note{font-size:var(--eleap-type-evidence);color:#123b25}
 .lesson-canvas.auditorium-preview mark.studio-evidence-highlight{background:var(--aud-evidence,#ffe16b);color:#162219;font-weight:800}
 .lesson-canvas.auditorium-preview .studio-asset img{object-fit:contain;max-width:100%}
 .lesson-canvas.auditorium-preview .block{min-width:0}
 
 .lesson-canvas.auditorium-preview .option-demo,.lesson-canvas.auditorium-preview .studio-text-role.role-body{font-size:var(--aud-body,30px);color:var(--aud-ink,#101b16)}
-.lesson-canvas.auditorium-preview.template-reading-task .studio-text-role.role-body{font-size:var(--aud-reading,29px);line-height:1.55}
-.lesson-canvas.auditorium-preview .studio-text-role.role-answer,.lesson-canvas.auditorium-preview .cert-revealed-key{font-size:var(--aud-key,30px);color:var(--aud-keyColor,#921522);font-weight:800;background:#fff7f4}
+.lesson-canvas.auditorium-preview.template-reading-task .studio-text-role.role-body{font-size:var(--eleap-type-passage);line-height:1.55}
+.lesson-canvas.auditorium-preview .studio-text-role.role-answer,.lesson-canvas.auditorium-preview .cert-revealed-key{font-size:var(--eleap-type-key);color:var(--aud-keyColor,#921522);font-weight:800;background:#fff7f4}
 /* Studio-only interactive review; no live submission. */
 .local-preview-item{display:grid;gap:.4em;margin:.5em 0;min-width:0}
 .local-preview-item input[type=text],.local-preview-item select,.local-preview-item textarea{width:100%;min-width:0;font:inherit;padding:.35em;border:1px solid #789580;border-radius:6px;background:#fff;color:#101b16}

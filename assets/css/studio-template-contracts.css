@@ -21,7 +21,7 @@
  overflow-wrap:anywhere;
 }
 .lesson-canvas[class*="template-"] .canvas-instruction{
- font-size:clamp(19px,1.65vw,27px);
+ font-size:var(--eleap-type-instruction);
  line-height:1.35;
  max-width:100%;
  overflow-wrap:anywhere;
@@ -91,7 +91,7 @@
 .lesson-canvas .evidence-actions{display:flex;gap:8px;flex-wrap:wrap}
 .lesson-canvas .evidence-actions .studio-btn{padding:6px 12px;min-width:82px}
 .lesson-canvas .studio-evidence-highlight{background:#cbea7b;color:#102e25;padding:2px 3px;border-radius:3px}
-.lesson-canvas .studio-evidence-note{background:#eaf5ed;border-left:3px solid #18704b;padding:10px 13px;border-radius:8px;font-size:16px;line-height:1.5}
+.lesson-canvas .studio-evidence-note{background:#eaf5ed;border-left:3px solid #18704b;padding:10px 13px;border-radius:8px;font-size:var(--eleap-type-evidence);line-height:1.5}
 
 
 /* Teaching Combo v2: a single 16:9 slide, multiple discoverable activity states. */
@@ -141,7 +141,7 @@
 .lesson-canvas.template-reading-task .block[data-slot="passage"]{grid-column:1}
 .lesson-canvas.template-reading-task .block[data-slot="activity"]{grid-column:2}
 .lesson-canvas.template-reading-task .block[data-slot="passage"] .studio-text-role{
- font-size:clamp(20px,1.5vw,26px);line-height:1.48;
+ font-size:var(--eleap-type-passage);line-height:1.48;
  max-height:340px;overflow-y:auto;
 }
 .lesson-canvas.template-lesson-aims .block{border-radius:15px;border:1px solid #d5e8dc}
@@ -155,7 +155,7 @@
 .lesson-canvas.template-lead-in .studio-asset img{aspect-ratio:4/3;max-height:340px;object-fit:cover}
 .lesson-canvas.template-reading-task .block[data-slot="activity"]{min-width:0}
 .lesson-canvas.template-listening-task .block[data-slot="media"]{grid-column:1/-1}
-.lesson-canvas.template-speaking-task .block[data-slot="activity"] .activity-prompt{font-size:clamp(22px,1.75vw,29px)}
+.lesson-canvas.template-speaking-task .block[data-slot="activity"] .activity-prompt{font-size:var(--eleap-type-question)}
 @media(max-width:850px){
  .lesson-canvas.template-lead-in .canvas-body,
  .lesson-canvas.template-vocabulary-presentation .canvas-body,

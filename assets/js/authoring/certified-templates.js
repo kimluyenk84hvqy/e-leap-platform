@@ -1,3 +1,4 @@
+import {TYPE_SCALE} from './type-scale.js';
 /* E-LEAP Studio certified template foundation v1.
  * Slots, fixed design, interaction rules, answer policies and quality contract.
  * No textbook content is silently invented. Variants retain the same data.
@@ -58,10 +59,10 @@ export const CERTIFIED_TEMPLATES={
 export const TEMPLATE_TOKENS=Object.freeze({
  font:"Poppins, Arial, sans-serif",green:"#154B36",greenDeep:"#0B3328",paper:"#F7FBF8",
  ink:"#142F27",lime:"#C8ED79",danger:"#C63D36",
- titlePx:52,instructionPx:32,questionPx:35,bodyPx:28,answerPx:32,
+ titlePx:52,instructionPx:TYPE_SCALE.roles.instruction.px,questionPx:TYPE_SCALE.roles.question.px,bodyPx:TYPE_SCALE.roles.passage.px,answerPx:TYPE_SCALE.roles.key.px,
  coverIdentityPx:26,coverFacultyPx:24,coverUnitPx:29,coverTopicPx:66,coverCoursePx:27,
  aimsTitlePx:48,aimsCategoryPx:32,aimsBodyPx:27,
- openerTaskPx:23,openerQuestionPx:35,openerTargetPx:32
+ openerTaskPx:23,openerQuestionPx:TYPE_SCALE.roles.question.px,openerTargetPx:32
 });
 const clone=x=>JSON.parse(JSON.stringify(x));
 const isReal=s=>typeof s==='string'&&!!s.trim();

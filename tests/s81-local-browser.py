@@ -40,7 +40,7 @@ def step(page,i): page.locator('[data-combo-step]').nth(i).click()
 def select_role(page,role): page.locator(f'[data-preview-role="{role}"]').click()
 def wait_save(page):page.wait_for_function("document.querySelector('[data-studio-status]')?.textContent.includes('Saved on Preview server')",timeout=15000)
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);
+ browser=p.chromium.launch(**({'executable_path':'/usr/bin/chromium'} if __import__('pathlib').Path('/usr/bin/chromium').exists() else {}),args=['--no-sandbox']);
  for filename,course,code in files:
   package=json.load(open(fixtures/filename));media={};hashes={};errors=[];row={'draft':starter(course,code),'revision':1};writes=[]
   for a in package['assets']:
@@ -85,6 +85,7 @@ with sync_playwright() as p:
   act=page.locator(f'[data-block="{idx}"] [data-local-interaction]');act.wait_for();input=act.locator('[data-local-row]').first
   expected=(out['items'][0]['answers'][0] if b['type']=='fill' else out['answerKey'][0] if b['type']=='mcq' else out['pairs'][0]['id'])
   if input.evaluate('e=>e.tagName')=='SELECT':input.select_option(expected)
+  elif input.evaluate('e=>e.type')=='radio':act.locator(f'[data-local-row="0"][value="{expected}"]').check();input=act.locator('[data-local-row="0"]:checked')
   else:input.fill(expected)
   select_role(page,'presentation');assert page.locator('.studio-presentation').count()==1;assert input.input_value()==expected;assert dock(page,'check').is_visible() and dock(page,'check').is_enabled();assert dock(page,'reset').is_visible() and dock(page,'reveal').is_visible();assert page.locator('.studio-right').is_hidden();assert act.locator('[data-local-action="check"]').is_hidden()
   dock(page,'check').click();assert 'correct' in act.locator('[role=status]').first.inner_text();dock(page,'reveal').click();act.locator('[data-local-reveal]').first.click();assert act.locator('.local-preview-key').count()==1;assert act.locator('.local-preview-why').count()==1
@@ -110,6 +111,7 @@ with sync_playwright() as p:
  for course in ['LIFE','PET']:
   page.evaluate('(course)=>mount(course,"teacher")',course);act=page.locator('#fixture [data-local-interaction]');inp=act.locator('[data-local-row]').first;value=page.evaluate('c=>cross[c].type==="fill"?cross[c].activity.items[0].answers[0]:cross[c].activity.answerKey[0]',course)
   if inp.evaluate('e=>e.tagName')=='SELECT':inp.select_option(value)
+  elif inp.evaluate('e=>e.type')=='radio':act.locator(f'[data-local-row="0"][value="{value}"]').check();inp=act.locator('[data-local-row="0"]:checked')
   else:inp.fill(value)
   page.evaluate('(course)=>mount(course,"presentation")',course);assert inp.input_value()==value;dock(page,'check').click();assert 'correct' in act.locator('[role=status]').first.inner_text();dock(page,'reveal').click();act.locator('[data-local-reveal]').first.click();assert act.locator('.local-preview-key').count()==1;dock(page,'reset').click();assert inp.input_value()=='';print(f'PASS {course} cross-course native adapter: {"LIFE U12 acceptance fixture" if course=="LIFE" else "synthetic PET B1 MCQ"}',flush=True)
  page.evaluate('hostControl.setPresentation(true)');assert page.locator('#hostCheckBtn').is_visible() and page.locator('#hostCheckBtn').is_enabled();page.locator('#hostCheckBtn').click();page.locator('#hostRevealBtn').click();page.locator('#hostResetBtn').click();assert page.evaluate('hostCommands')==['check','reveal','reset'];page.evaluate('hostControl.setPresentation(false)');assert page.locator('#hostPresentationBtn').inner_text()=='Presentation';assert not errors,errors;print('PASS actual UnifiedLessonControls host with mock activity API: Check, Show answer, Reset, Exit; no real Submit',flush=True)

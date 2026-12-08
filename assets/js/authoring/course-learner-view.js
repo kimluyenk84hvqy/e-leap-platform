@@ -12,15 +12,23 @@ export function matchingCourseAssignments(assignments,shellId,blockId){
     [shellId,'res-'+shellId].includes(String(a.resource_id)));
 }
 
+function fieldValue(field){
+  const text=field.querySelector('textarea');
+  if(text)return text.value;
+  return field.querySelector('input[type=radio]:checked')?.value||'';
+}
+
 function activityForm(block,request,shellId,assignmentState){
   const form=node('form');
-  form.append(node('h3',block.prompt));
+  const heading=node('h3',block.prompt);heading.className='eleap-role-question';
+  form.append(heading);
   const rows=block.rows.map(row=>{
     const field=node('fieldset');
-    if(row.prompt)field.append(node('legend',row.prompt));
+    if(row.prompt){const legend=node('legend',row.prompt);legend.className='eleap-role-question';field.append(legend);}
     if(row.multi){
       for(const option of row.options||[]){
         const label=node('label');
+        label.className='eleap-role-option';
         const input=node('input');
         input.type='checkbox';
         input.value=option.id;
@@ -28,11 +36,18 @@ function activityForm(block,request,shellId,assignmentState){
         field.append(label);
       }
     }else if(row.options){
-      const select=node('select');
-      select.setAttribute('aria-label',row.prompt||block.prompt||'Answer');
-      select.append(new Option('Choose…',''));
-      for(const option of row.options)select.append(new Option(option.label,option.id));
-      field.append(select);
+      // Choices stay visible on the page (one radio group per row).
+      const group='opt-'+block.id+'-'+row.id;
+      for(const option of row.options){
+        const label=node('label');
+        label.className='eleap-role-option';
+        const input=node('input');
+        input.type='radio';
+        input.name=group;
+        input.value=option.id;
+        label.append(input,document.createTextNode(option.label));
+        field.append(label);
+      }
     }else{
       const input=node('textarea');
       input.setAttribute('aria-label',row.prompt||block.prompt||'Response');
@@ -80,7 +95,7 @@ function activityForm(block,request,shellId,assignmentState){
   form.append(reset,submit,assignmentChoice,feedback,savedStatus);
   const readValues=()=>Object.fromEntries(rows.map(([row,field])=>[row.id,row.multi
     ?Array.from(field.querySelectorAll('input:checked'),input=>input.value)
-    :field.querySelector('select,textarea').value]));
+    :fieldValue(field)]));
   submit.addEventListener('click',async()=>{
     if(busy||submit.disabled)return;
     const a=matched.find(a=>String(a.assignment_id)===assignmentChoice.value);
@@ -114,7 +129,7 @@ function activityForm(block,request,shellId,assignmentState){
     if(busy||!block.checkable||check.disabled)return;
     const values=Object.fromEntries(rows.map(([row,field])=>[row.id,row.multi
       ?Array.from(field.querySelectorAll('input:checked'),input=>input.value)
-      :field.querySelector('select,textarea').value]));
+      :fieldValue(field)]));
     busy=true;
     check.disabled=true;
     reset.disabled=true;
@@ -143,7 +158,7 @@ export function mountCourseLearner(root,lesson,request,shellId){
   const render=()=>{
     const screen=lesson.screens[index];
     const canvas=node('article');
-    canvas.className='lesson-canvas';
+    canvas.className='lesson-canvas course-learner-canvas';
     const back=node('a','Back to Courses');
     back.href='../index.html';
     const previous=node('button','Previous');
@@ -154,7 +169,8 @@ export function mountCourseLearner(root,lesson,request,shellId){
     next.onclick=()=>{index++;step='';render();};
     canvas.append(back,node('h1',lesson.lessonNumber+' · '+lesson.title),
       previous,node('span',' Slide '+(index+1)+'/'+lesson.screens.length+' '),next,
-      node('h2',screen.title),node('p',screen.instruction));
+      node('h2',screen.title));
+    if(screen.instruction){const instruction=node('p',screen.instruction);instruction.className='eleap-role-instruction';canvas.append(instruction);}
     if(!step)step=screen.steps[0]?.id||'';
     for(const item of screen.steps){
       const button=node('button',item.label||item.id);
@@ -164,7 +180,7 @@ export function mountCourseLearner(root,lesson,request,shellId){
     }
     for(const block of screen.blocks){
       if(block.step&&block.step!==step)continue;
-      if(block.type==='text')canvas.append(node('p',block.text));
+      if(block.type==='text'){const passage=node('p',block.text);passage.className='eleap-role-passage';canvas.append(passage);}
       if(block.type==='image'){
         const image=node('img');
         image.src=block.src;

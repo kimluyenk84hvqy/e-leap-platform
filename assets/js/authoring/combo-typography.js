@@ -1,3 +1,4 @@
+import {TYPE_SCALE} from './type-scale.js';
 /* E-LEAP Teaching Combo typography contract, 16:9 projection defaults.
  * Design metadata only. It never stores or reveals textbook answer values.
  * School/instructor-specific overrides may be added after visual approval.
@@ -7,16 +8,16 @@ export const COMBO_TYPOGRAPHY=Object.freeze({
  zones:Object.freeze({
   slideTitle:{px:48,color:'#113D2B',weight:800},
   stepTitle:{px:32,color:'#134632',weight:800},
-  instruction:{px:30,color:'#193D2D',weight:700},
-  question:{px:32,color:'#173F2E',weight:800},
+  instruction:{px:TYPE_SCALE.roles.instruction.px,color:'#193D2D',weight:700},
+  question:{px:TYPE_SCALE.roles.question.px,color:'#173F2E',weight:800},
   learningText:{px:27,color:'#203A30',weight:600},
-  passage:{px:26,color:'#203A30',weight:500},
-  option:{px:27,color:'#203A30',weight:600},
+  passage:{px:TYPE_SCALE.roles.passage.px,color:'#203A30',weight:500},
+  option:{px:TYPE_SCALE.roles.option.px,color:'#203A30',weight:600},
   sentenceSupport:{px:27,color:'#174F37',weight:650},
   learnerResponse:{px:27,color:'#173F2E',weight:600},
-  key:{px:34,color:'#103B2B',background:'#D4F28B',weight:800},
-  evidence:{px:25,color:'#174B35',background:'#EDF8EE',weight:600},
-  why:{px:25,color:'#174B35',background:'#EDF8EE',weight:600},
+  key:{px:TYPE_SCALE.roles.key.px,color:'#103B2B',background:'#D4F28B',weight:800},
+  evidence:{px:TYPE_SCALE.roles.evidence.px,color:'#174B35',background:'#EDF8EE',weight:600},
+  why:{px:TYPE_SCALE.roles.evidence.px,color:'#174B35',background:'#EDF8EE',weight:600},
   functionLabel:{px:18,color:'#3A6650',weight:800},
   stepNavigation:{px:19,color:'#194E36',weight:700}
  })

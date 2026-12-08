@@ -471,7 +471,7 @@ function applyB2U41VisualPolish(){
 .b2-u41-polish .picture-choice img{width:100%;height:clamp(80px,15vh,160px);object-fit:contain}
 .b2-u41-polish .picture-choice[aria-pressed="true"]{outline:3px solid #287c49;outline-offset:-3px;background:#e3f2e7}
 @media(max-width:800px){.b2-u41-polish .b2-short-grid,.b2-u41-polish .b2-photo-task{grid-template-columns:1fr}.b2-u41-polish .picture-reveal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.b2-u41-polish .b2-focus-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.b2-u41-polish .b2-focus-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;grid-column:1/-1}
 .b2-u41-polish .b2-focus-panel{min-width:0;background:white;border:1px solid #cfe3d5;border-radius:14px;padding:12px;max-height:55vh;overflow:auto;scrollbar-gutter:stable}
 .b2-u41-polish .b2-panel-title{font-size:1em;position:sticky;top:-12px;z-index:2;background:#edf6ef;color:#174b30;padding:10px;margin:-12px -12px 10px;border-bottom:1px solid #cfe3d5}
 .b2-u41-polish .b2-focus-source .studio-text-role{font-size:var(--b2-reading-size,1em);line-height:1.55}

@@ -1,6 +1,7 @@
+import {TYPE_SCALE} from './type-scale.js';
 /* S3.6: Studio review only. No runtime or publication authority. Values in CSS px
  * at the 1920x1080 reference, from both U4 FINAL AUDITORIUM files. */
-export const AUDITORIUM=Object.freeze({width:1920,height:1080,title:54,instruction:32,section:35,body:30,reading:29,key:30,why:29,control:21,cover:72,keyColor:'#921522',evidence:'#ffe16b',ink:'#101b16',deep:'#073326'});
+export const AUDITORIUM=Object.freeze({width:1920,height:1080,title:54,instruction:TYPE_SCALE.roles.instruction.px,section:35,body:TYPE_SCALE.roles.question.px,reading:TYPE_SCALE.roles.passage.px,key:TYPE_SCALE.roles.key.px,why:TYPE_SCALE.roles.evidence.px,control:21,cover:72,keyColor:'#921522',evidence:'#ffe16b',ink:'#101b16',deep:'#073326'});
 export function auditoriumVariables(){return Object.entries(AUDITORIUM).filter(([k])=>!['width','height'].includes(k)).map(([k,v])=>`--aud-${k}:${typeof v==='number'?v+'px':v}`).join(';');}
 const str=x=>typeof x==='string'?x.trim():'';
 const normalize=x=>str(x).replace(/\s+/g,' ').toLowerCase();

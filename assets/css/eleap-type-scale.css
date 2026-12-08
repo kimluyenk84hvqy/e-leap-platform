@@ -1,0 +1,52 @@
+/* E-LEAP shared reading-type scale — Studio, Presentation and Courses.
+ * Source of truth: assets/js/authoring/type-scale.js (TYPE_SCALE). Loaded after the
+ * template stylesheets. Each role is a share of the slide's own width (cqw), so a
+ * slide keeps the same proportions at 1920×1080, 1366×768 and in the Studio editor.
+ * Reference: approved projection sizes on a 1896 px slide (Presentation at 1920×1080).
+ * Teacher text overrides set inline on a block still win.
+ */
+.lesson-canvas{
+  container-type:inline-size;
+  --eleap-type-instruction:clamp(12px, 1.6878cqw, 45px);
+  --eleap-type-question:clamp(12px, 1.5823cqw, 42px);
+  --eleap-type-passage:clamp(12px, 1.5295cqw, 41px);
+  --eleap-type-option:clamp(12px, 1.5823cqw, 42px);
+  --eleap-type-key:clamp(12px, 1.5823cqw, 42px);
+  --eleap-type-evidence:clamp(12px, 1.5295cqw, 41px);
+  --eleap-lh-instruction:1.3;--eleap-lh-question:1.3;--eleap-lh-passage:1.55;
+  --eleap-lh-option:1.35;--eleap-lh-key:1.3;--eleap-lh-evidence:1.45;
+  /* Older per-template variables follow the same scale. */
+  --aud-instruction:var(--eleap-type-instruction);--aud-body:var(--eleap-type-option);
+  --aud-reading:var(--eleap-type-passage);--aud-key:var(--eleap-type-key);--aud-why:var(--eleap-type-evidence);
+}
+
+/* Rules that combine two roles in one selector list. */
+.lesson-canvas:is(.template-reading-task,.template-listening-task,.template-speaking-task,.template-vocabulary-presentation,.template-grammar-presentation,.template-controlled-practice,.template-consolidation) .option-demo,
+.lesson-canvas.auditorium-preview .option-demo{font-size:var(--eleap-type-option)}
+.lesson-canvas:is(.template-reading-task,.template-listening-task,.template-speaking-task,.template-vocabulary-presentation,.template-grammar-presentation,.template-controlled-practice,.template-consolidation) .studio-text-role.role-body,
+.lesson-canvas.auditorium-preview .studio-text-role.role-body{font-size:var(--eleap-type-passage);line-height:var(--eleap-lh-passage)}
+.certified-canvas .cert-revealed-key{font-size:var(--eleap-type-key)}
+
+/* Shared interactive preview (all Studio roles and Presentation). */
+.lesson-canvas .local-preview-item>label{font-size:var(--eleap-type-question);line-height:var(--eleap-lh-question)}
+.lesson-canvas .local-preview-options{display:grid;gap:.35em;margin:.35em 0}
+.lesson-canvas .local-preview-option{display:flex;gap:.5em;align-items:flex-start;font-size:var(--eleap-type-option);line-height:var(--eleap-lh-option);font-weight:600;cursor:pointer}
+.lesson-canvas .local-preview-option input{width:1em;height:1em;margin-top:.17em;flex:0 0 auto}
+.lesson-canvas .local-answer-box select,.lesson-canvas .local-answer-box input[type=text],.lesson-canvas .local-answer-box textarea{font-size:var(--eleap-type-option)}
+.lesson-canvas .local-preview-key{font-size:var(--eleap-type-key);line-height:var(--eleap-lh-key)}
+.lesson-canvas .local-preview-evidence,.lesson-canvas .local-preview-why{font-size:var(--eleap-type-evidence);line-height:var(--eleap-lh-evidence)}
+
+/* B2 U4.1 focused reading panels: use the passage role and the full slide width. */
+.b2-u41-polish .b2-focus-grid{grid-column:1/-1}
+.b2-u41-polish .b2-focus-source .studio-text-role{font-size:var(--eleap-type-passage);line-height:var(--eleap-lh-passage)}
+
+/* Courses learner view (published lesson opened by a Student). */
+.course-learner-canvas h2{font-size:calc(var(--eleap-type-instruction)*1.3);line-height:1.2}
+.course-learner-canvas{padding:clamp(16px,2.2cqw,40px)}
+.course-learner-canvas .eleap-role-instruction{font-size:var(--eleap-type-instruction);line-height:var(--eleap-lh-instruction);font-weight:700}
+.course-learner-canvas .eleap-role-question{font-size:var(--eleap-type-question);line-height:var(--eleap-lh-question);font-weight:800;margin:.6em 0 .3em}
+.course-learner-canvas .eleap-role-passage{font-size:var(--eleap-type-passage);line-height:var(--eleap-lh-passage);max-width:75ch;white-space:pre-wrap}
+.course-learner-canvas .eleap-role-option{font-size:var(--eleap-type-option);line-height:var(--eleap-lh-option);display:flex;gap:.5em;align-items:flex-start}
+.course-learner-canvas .eleap-role-option input{width:1em;height:1em;margin-top:.17em}
+.course-learner-canvas select,.course-learner-canvas textarea,.course-learner-canvas input[type=text]{font-size:var(--eleap-type-option)}
+.course-learner-canvas fieldset{border:0;padding:0;margin:0 0 .8em}
