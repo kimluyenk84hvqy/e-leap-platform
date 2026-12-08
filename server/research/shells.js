@@ -44,6 +44,8 @@ export default async function handler(req,res){
       return res.status(200).json({ok:true,shells,updatedAt:rows[0]?.updated_at||null,scope:user?.role||'guest'});
     }
     if(req.method==='PUT'){
+      // Retired: a whole-catalog upload overwrote Teacher changes. Use /api/research/content (per-item, audited).
+      if(req.query?.legacy!=='1')return res.status(410).json({ok:false,code:'USE_CONTENT_API',error:'Use /api/research/content for Courses changes.'});
       if(!requireSameOrigin(req,res))return;
       const user=await requireAuth(req,res,['admin']); if(!user)return;
       let shells;

@@ -5,11 +5,12 @@ import {ELeapAuthoringSaveService} from '../assets/js/authoring-save-service.js'
 import {COURSE_PROFILES,ADVANCED_SKILL_PATHS,courseProfileById,courseIsSelectable,createCourseDraft,normaliseCourseIdentity,validateCourseIdentity} from '../assets/js/authoring/course-profile-registry.js';
 const ids=COURSE_PROFILES.map(p=>p.id);
 assert.equal(new Set(ids).size,ids.length,'Stable course IDs must be unique');
-assert.deepEqual(COURSE_PROFILES.filter(x=>x.availability==='planned').map(x=>x.label),
- ['English for Medical Purposes','English for Pharmaceutical Purposes']);
-assert.equal(courseIsSelectable('esp-medicine'),false);
-assert.equal(courseIsSelectable('esp-pharmacy'),false);
-assert.throws(()=>createCourseDraft('esp-pharmacy',createLesson));
+assert.deepEqual(COURSE_PROFILES.filter(x=>x.availability==='planned').map(x=>x.label),[]);
+// ESP: two separate courses, existing IDs kept, labels as approved.
+assert.deepEqual(['esp-medicine','esp-pharmacy'].map(id=>[courseProfileById(id).shellId,courseProfileById(id).label,courseIsSelectable(id)]),
+ [['medical-english','English for Medicine (Y)',true],['english-for-pharmacy','English for Pharmacy (Dược)',true]]);
+assert.equal(createCourseDraft('esp-pharmacy',createLesson).courseLibraryShellId,'english-for-pharmacy');
+assert.deepEqual(createCourseDraft('lab-speaking',createLesson).skillTags,{primary:'speaking',secondary:[]});
 assert.throws(()=>createCourseDraft('not-a-book',createLesson));
 for(const id of ['objective-pet-b1','objective-first-b2','life','advanced-skills']){
  const prior=createLesson();prior.title='Original work';prior.screens[0].title='Keep this slide';prior.screens.push({id:'old-slide',stage:'Reading',title:'Do not overwrite',blocks:[]});

@@ -13,6 +13,7 @@ import authRecovery from '../server/auth/recovery.js';
 import researchAssignments from '../server/research/assignments.js';
 import researchBootstrap from '../server/research/bootstrap.js';
 import researchClasses from '../server/research/classes.js';
+import researchContent from '../server/research/content.js';
 import researchEvents from '../server/research/events.js';
 import researchExport from '../server/research/export.js';
 import researchFeedback from '../server/research/feedback.js';
@@ -43,6 +44,7 @@ const ROUTES={
   'research/assignments':researchAssignments,
   'research/bootstrap':researchBootstrap,
   'research/classes':researchClasses,
+  'research/content':researchContent,
   'research/events':researchEvents,
   'research/export':researchExport,
   'research/feedback':researchFeedback,

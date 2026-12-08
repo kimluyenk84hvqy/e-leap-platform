@@ -12,5 +12,7 @@ export function studioPermissions(user, env = process.env) {
   // Course-agnostic publisher grant; the course itself is still gated by the
   // Course Profile registry and by an active class the teacher teaches.
   if (includesEmail(env.STUDIO_PUBLISHER_EMAILS, email)) permissions.push('studio:publish:all');
+  // Advanced Skills / Skills Lab only (open libraries).
+  if (includesEmail(env.STUDIO_SKILLS_PUBLISHER_EMAILS, email)) permissions.push('studio:publish:skills');
   return permissions;
 }

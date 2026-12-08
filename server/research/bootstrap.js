@@ -1,6 +1,24 @@
 import { getResearchDb,researchDbAvailable,researchDatabaseVariable,isBoundToExpectedPreviewDatabase } from '../_research-db.js';
 import { ensureAuthSchema,getAuth,requireAuth,requireSameOrigin } from '../_auth.js';
 import { inspectSubmissionSchema } from '../_submission-schema-contract.js';
+/* Read-only evidence for acceptance (Preview only): is the publications slot CHECK the
+ * any-slot version from docs/migrations/20261208_course_publications_any_slot.sql, and do
+ * the content tables exist? No data values are returned. */
+export async function contentStorageEvidence(sql){
+  const checks=await sql`SELECT conname,pg_get_constraintdef(oid) AS def FROM pg_constraint
+    WHERE conrelid=to_regclass('public.studio_course_publications_v1') AND contype='c'`;
+  const slot=checks.find(c=>/shell_id/.test(c.def));
+  const tables=await sql`SELECT table_name FROM information_schema.tables WHERE table_schema='public'
+    AND table_name IN ('studio_course_publications_v1','platform_shell_state','platform_resources_v1','platform_content_audit_v1')`;
+  const names=new Set(tables.map(t=>t.table_name));
+  let overlayEntries=null;
+  if(names.has('platform_shell_state')){const [row]=await sql`SELECT jsonb_array_length(shells)::int AS n FROM platform_shell_state WHERE scope='global'`;overlayEntries=row?.n??0;}
+  return {
+    publicationsSlotCheck:!slot?'missing':/shell_id\s*~/.test(slot.def)&&slot.def.includes('-u[0-9]{2}-l[0-9]{2}')?'any-slot (20261208 applied)':/IN|ANY/.test(slot.def)?'legacy fixed list':'unknown',
+    publicationsSlotCheckDefinition:slot?.def||null,
+    tables:[...names].sort(),overlayEntries
+  };
+}
 export default async function handler(req,res){
   if(!['GET','POST'].includes(req.method)){res.setHeader('Allow',['GET','POST']);return res.status(405).json({ok:false,error:'Method not allowed'});}
   if(!researchDbAvailable())return res.status(503).json({ok:false,error:'Live database is not configured',code:'DB_NOT_CONFIGURED'});
@@ -14,7 +32,8 @@ export default async function handler(req,res){
       const submissions=inspectSubmissionSchema(columns,indexes);
       return res.status(200).json({ok:true,ready:true,
         submissionsReady:submissions.ok,submissionsSchemaVersion:submissions.version,
-        ...(process.env.VERCEL_ENV==='preview'?{previewDatabaseBindingVerified:isBoundToExpectedPreviewDatabase(),previewDatabaseVariable:researchDatabaseVariable()}:{}),
+        ...(process.env.VERCEL_ENV==='preview'?{previewDatabaseBindingVerified:isBoundToExpectedPreviewDatabase(),previewDatabaseVariable:researchDatabaseVariable(),
+          contentStorage:await contentStorageEvidence(sql)}:{}),
         assessmentResearchVersion:'1.1',authAccessVersion:'1.0'});
     }
     if(!requireSameOrigin(req,res))return;

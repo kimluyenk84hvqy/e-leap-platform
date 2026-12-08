@@ -10,7 +10,11 @@
     if(title==='Courses'&&p&&!content.querySelector('[data-my-courses-policy]')){
       const qa=String(p?.user?.student_id||'').toUpperCase()==='TEST001';
       const ids=new Set((p.memberships||[]).map(m=>String(m.course_id||'')).filter(Boolean));
-      if(!qa){content.querySelectorAll('.shell-card [data-shell]').forEach(btn=>{const card=btn.closest('.shell-card'),id=String(btn.dataset.shell||'');if(card&&id&&id!=='advanced-skills'&&!ids.has(id))card.hidden=true;});}
+      // Class course ids are Course Profile ids (e.g. 'life', 'esp-medicine'); cards are Courses shells
+      // ('life-intermediate', 'medical-english', and the 'esp-courses' group).
+      const cards=new Set(ids);
+      try{const reg=await import('./authoring/course-profile-registry.js');for(const id of ids){const pr=reg.courseProfileById(id);if(pr?.shellId)cards.add(pr.shellId);if(pr?.group==='esp')cards.add('esp-courses');}}catch{}
+      if(!qa){content.querySelectorAll('.shell-card [data-shell]').forEach(btn=>{const card=btn.closest('.shell-card'),id=String(btn.dataset.shell||'');if(card&&id&&id!=='advanced-skills'&&!cards.has(id))card.hidden=true;});}
       const note=document.createElement('div');note.dataset.myCoursesPolicy='1';note.className='ops-note';note.textContent=qa?'QA access: TEST001 can inspect every published course. Normal students only see courses linked to their active classes.':ids.size?'My Courses shows published courses linked to your active class membership.':'No active course membership yet.';const grid=content.querySelector('.grid');if(grid)grid.before(note);else content.prepend(note);
     }
     const activeNav=document.querySelector('#mainNav .nav-btn.active')?.dataset.nav;

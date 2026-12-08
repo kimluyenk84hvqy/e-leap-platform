@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {courseProfileById,validateCourseIdentity} from '../assets/js/authoring/course-profile-registry.js';
+import {courseProfileById,validateCourseIdentity,skillTagIssues} from '../assets/js/authoring/course-profile-registry.js';
 import {suggestCoursePlan} from '../assets/js/authoring/course-adaptive-plan.js';
 const {SourceTextModule,SyntheticModule}=vm;
 if(!SourceTextModule)throw Error('Run with node --experimental-vm-modules');
@@ -34,7 +34,7 @@ function harness(){
  const mocks={
   '../_research-db.js':{getResearchDb:()=>sql,isBoundToExpectedPreviewDatabase:()=>true},
   '../_auth.js':{requireAuth:async(req,res,roles)=>{if(!req.actor){res.status(401).json({ok:false});return null}if(!roles.includes(req.actor.role)){res.status(403).json({ok:false});return null}return req.actor},requireSameOrigin:()=>true},
-  '../../assets/js/authoring/course-profile-registry.js':{courseProfileById,validateCourseIdentity}
+  '../../assets/js/authoring/course-profile-registry.js':{courseProfileById,validateCourseIdentity,skillTagIssues}
  };
  return {user,rows,mocks};
 }
@@ -53,7 +53,10 @@ function res(){return {code:200,body:null,status(n){this.code=n;return this},jso
 test('Draft API: auth, tenant isolation, revision locks, restricted source and no publish',async()=>{
  const h=harness(),{default:handler,validateServerLesson}=await setup(h);
  assert.equal(validateServerLesson(example()).length,0);
- assert.ok(validateServerLesson({...example(),courseProfileId:'esp-pharmacy'}).length);
+ assert.ok(validateServerLesson({...example(),courseProfileId:'not-a-course'}).length);
+ assert.ok(validateServerLesson({...example(),skillTags:{primary:'dancing'}}).length,'unknown skill tag');
+ assert.ok(validateServerLesson({...example(),skillTags:{primary:'reading',secondary:['reading']}}).length,'primary repeated as secondary');
+ assert.equal(validateServerLesson({...example(),skillTags:{primary:'reading',secondary:['vocabulary']}}).length,0);
  let out=res();
  await handler({method:'POST',actor:{role:'student'},body:{lesson:example(),expectedRevision:0}},out);assert.equal(out.code,403);
  out=res();await handler({method:'POST',actor:h.user,body:{lesson:example(),expectedRevision:0}},out);assert.equal(out.code,201);assert.equal(out.body.revision,1);
@@ -72,5 +75,5 @@ test('Course-guided planning cannot simulate completed AI agents or publication'
  assert.equal(plan.ok,true);assert.equal(plan.canPublish,false);
  assert.ok(plan.suggestions.some(x=>x.id==='master-u6-reading-six-step'));
  assert.equal(plan.stages.length,3);assert.ok(plan.stages.every(x=>x.status.includes('awaiting')));
- assert.equal(suggestCoursePlan({courseProfileId:'esp-medicine',focus:'Reading'}).ok,false);
+ assert.equal(suggestCoursePlan({courseProfileId:'not-a-course',focus:'Reading'}).ok,false);
 });

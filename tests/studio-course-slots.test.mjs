@@ -16,7 +16,7 @@ test('PET B1 and LIFE resolve to their own course ids and lesson keys',()=>{
 });
 test('unknown, unpublished, no-shell or out-of-progression slots are refused',()=>{
   for(const id of ['objective-first-b2-u04-l09','objective-first-b2-u99-l01','objective-first-b2-u13-l01', // in progression, no Courses shell
-    'objective-pet-b1-u20-l01','life-intermediate-u04-l04','advanced-skills-u01-l01','medical-english-u01-l01','x','','../u04-l01',null])
+    'objective-pet-b1-u20-l01','life-intermediate-u04-l04','advanced-skills-u01-l01','medical-english-u03-l01','adv-listening-u09-l01','lab-writing-u01-l99','x','','../u04-l01',null])
     assert.equal(resolveCourseSlot(id),null,String(id));
 });
 const lesson=(extra={})=>({id:'qa-slot-1',title:'T',status:'draft',courseProfileId:'objective-first-b2',

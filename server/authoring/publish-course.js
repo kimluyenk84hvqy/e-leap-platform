@@ -5,13 +5,30 @@ import {studioPermissions} from './studio-entitlement.js';
 
 import {courseImage, projectCourseLesson, checkCourseActivity} from './course-learner.js';
 import {resolveCourseSlot} from './course-slots.js';
+import {loadOverlay} from '../content/catalog.js';
+import {SLOT} from '../../assets/js/authoring/destination-catalog.js';
+import {COURSE_PROFILES} from '../../assets/js/authoring/course-profile-registry.js';
 
+// Shell-tree destinations include lessons Teachers/Admins added (stored overlay).
+async function slotFor(sql,shellId){
+  const root=SLOT.exec(String(shellId||''))?.[1];
+  const profile=COURSE_PROFILES.find(p=>p.shellId===root);
+  if(profile?.progression!=='shell-tree')return resolveCourseSlot(shellId);
+  let overlay=[];
+  try{overlay=(await loadOverlay(sql)).shells;}catch{overlay=[];}
+  return resolveCourseSlot(shellId,overlay);
+}
+
+// Open libraries (Advanced Skills, Skills Lab) belong to no single course:
+// any student with an active class membership may open them.
+const OPEN_LIBRARIES=new Set(['advanced-skills','skills-lab']);
 async function courseAccess(sql,user,courseId){
   if(user.role!=='student'||String(user.student_id||'').trim().toUpperCase()==='TEST001')return true;
+  const open=OPEN_LIBRARIES.has(courseId);
   const [membership]=await sql`SELECT 1 FROM auth_class_members m
     JOIN classes c ON c.class_id::text=m.class_id
     WHERE m.student_user_id=${user.user_id} AND m.status='active'
-      AND c.status='active' AND c.course_id=${courseId}
+      AND c.status='active' AND (${open} OR c.course_id=${courseId})
     LIMIT 1`;
   return Boolean(membership);
 }
@@ -21,14 +38,17 @@ async function courseAccess(sql,user,courseId){
 export async function teacherOwnsCourse(sql,user,courseId='objective-first-b2'){
   if(user.role==='admin')return true;
   const permissions=user.role==='teacher'?studioPermissions(user):[];
+  const open=OPEN_LIBRARIES.has(courseId);
   const allowed=permissions.includes('studio:publish:all')||
+    (open&&permissions.includes('studio:publish:skills'))||
     (courseId==='objective-first-b2'&&permissions.includes('studio:publish:b2'));
   if(!allowed)return false;
+  // Open libraries: the teacher must teach at least one active class.
   const [owned]=await sql`SELECT 1 FROM classes
     WHERE (teacher_id=${user.user_id} OR teacher_id IN (
       SELECT user_id FROM users WHERE external_auth_id=${String(user.user_id)}
     )) AND status='active'
-      AND course_id=${courseId}
+      AND (${open} OR course_id=${courseId})
     LIMIT 1`;
   return Boolean(owned);
 }
@@ -37,10 +57,11 @@ async function readPublication(req,res){
   const staff=await requireAuth(req,res,['admin','teacher','student']);
   if(!staff)return;
   const shellId=req.query?.shellId;
-  const slot=resolveCourseSlot(shellId);
-  if(!slot)return res.status(404).json({ok:false,error:'Unknown course lesson.'});
+  if(!SLOT.test(String(shellId||'')))return res.status(404).json({ok:false,error:'Unknown course lesson.'});
   try{
     const sql=getResearchDb();
+    const slot=await slotFor(sql,shellId);
+    if(!slot)return res.status(404).json({ok:false,error:'Unknown course lesson.'});
     if(!await courseAccess(sql,staff,slot.courseId))return res.status(403).json({ok:false,error:'Active '+slot.courseLabel+' membership is required.'});
     if(req.query?.summary==='1'){
       const [row]=await sql`SELECT shell_id, lesson->>'title' AS title
@@ -74,12 +95,13 @@ async function checkActivity(req,res){
   const student=await requireAuth(req,res,['student']);
   if(!student)return;
   const {shellId,blockId,values}=req.body||{};
-  const slot=resolveCourseSlot(shellId);
-  if(!slot||typeof blockId!=='string'||blockId.length>120){
+  if(!SLOT.test(String(shellId||''))||typeof blockId!=='string'||blockId.length>120){
     return res.status(400).json({ok:false,error:'Invalid activity.'});
   }
   try{
     const sql=getResearchDb();
+    const slot=await slotFor(sql,shellId);
+    if(!slot)return res.status(400).json({ok:false,error:'Invalid activity.'});
     if(!await courseAccess(sql,student,slot.courseId))return res.status(403).json({ok:false,error:'Active '+slot.courseLabel+' membership is required.'});
     const [row]=await sql`SELECT lesson FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
     const score=row&&checkCourseActivity(row.lesson,blockId,values);
@@ -106,19 +128,19 @@ export default async function publishCourse(req, res) {
   if (!publisher) return;
 
   const {draftId, revision, shellId} = req.body || {};
-  const slot = resolveCourseSlot(shellId);
+  const invalid = () => res.status(400).json({ok: false, error: 'A saved draft revision and a valid published-course lesson slot are required.'});
   if (typeof draftId !== 'string' || !/^[a-zA-Z0-9_-]{4,120}$/.test(draftId) ||
-      !Number.isSafeInteger(revision) || revision < 1 || !slot) {
-    return res.status(400).json({ok: false, error: 'A saved draft revision and a valid published-course lesson slot are required.'});
-  }
+      !Number.isSafeInteger(revision) || revision < 1 || !SLOT.test(String(shellId || ''))) return invalid();
 
   try {
     const sql = getResearchDb();
+    const slot = await slotFor(sql, shellId);
+    if (!slot) return invalid();
     if (!await teacherOwnsCourse(sql, publisher, slot.courseId)) {
       return res.status(403).json({ok: false, error: 'Publication permission and an active '+slot.courseLabel+' class taught by you are required to publish.'});
     }
     const result = await recordCoursePublication(sql, {
-      ownerId: publisher.user_id, draftId, revision, shellId
+      ownerId: publisher.user_id, draftId, revision, shellId, slot
     });
     if (result.ok) return res.status(200).json(result);
     if (result.code === 'QUALITY_GATE') {

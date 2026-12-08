@@ -13,15 +13,15 @@ window.ELEAPShellManager={
  hydrate(shells){this.serverShells=Array.isArray(shells)?structuredClone(shells):[];},
  load(base){
   let s=structuredClone(base);
-  try{const o=JSON.parse(localStorage.getItem(this.key)||'{}');if(Array.isArray(o.shells))s=this.merge(s,o.shells)}catch{}
+  // Browser-only edits apply only when the server content store is unavailable.
+  if(!this.serverAuthoritative)try{const o=JSON.parse(localStorage.getItem(this.key)||'{}');if(Array.isArray(o.shells))s=this.merge(s,o.shells)}catch{}
   if(Array.isArray(this.serverShells)&&this.serverShells.length)s=this.merge(s,this.serverShells);
   return s;
  },
  save(shells){
   const payload={shells,updatedAt:new Date().toISOString()};
   localStorage.setItem(this.key,JSON.stringify(payload));
-  const role=window.ELEAPAccess?.role?.()||localStorage.getItem('e-leap-preview-role');
-  if(role==='admin')fetch('/api/research/shells',{method:'PUT',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({shells})}).then(async r=>{if(!r.ok){let d={};try{d=await r.json()}catch{}throw new Error(d.error||`Shell sync failed (${r.status})`)}this.serverShells=structuredClone(shells)}).catch(e=>console.warn('Shell server sync deferred; local copy retained.',e));
+  // Whole-catalog upload is retired: it overwrote Teacher changes. Server edits go through /api/research/content (see app.js).
  },
  slug(name){return String(name).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')},
  before(x,reason){window.ELEAPGovernance?.snapshot?.(x,reason)}, log(action,x,meta){window.ELEAPGovernance?.audit?.(action,x,meta)},

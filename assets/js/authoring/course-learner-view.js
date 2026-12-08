@@ -98,7 +98,14 @@ function activityForm(block,request,shellId,assignmentState){
     }catch(error){savedStatus.textContent='Submission unavailable: '+error.message;}
   };
   assignmentChoice.addEventListener('change',()=>{pending=null;syncSubmit();savedStatus.textContent='';});
-  form.append(reset,submit,assignmentChoice,feedback,savedStatus);
+  // Research consent is asked, never assumed: unticked by default, sent with each submission.
+  // Wording reuses the platform's existing student consent sentence; the research team approves the final text.
+  const consentLabel=node('label');
+  consentLabel.className='course-consent';
+  const consent=document.createElement('input');
+  consent.type='checkbox';consent.dataset.researchConsent='1';
+  consentLabel.append(consent,document.createTextNode(' I agree that my de-identified learning data may be used for research.'));
+  form.append(reset,submit,assignmentChoice,consentLabel,feedback,savedStatus);
   const readValues=()=>Object.fromEntries(rows.map(([row,field])=>[row.id,row.multi
     ?Array.from(field.querySelectorAll('input:checked'),input=>input.value)
     :fieldValue(field)]));
@@ -108,7 +115,7 @@ function activityForm(block,request,shellId,assignmentState){
     if(!a)return;
     const value=readValues();
     const response={resourceId:String(a.resource_id),activityId:String(a.activity_id),value};
-    const signature=JSON.stringify([a.assignment_id,response]);
+    const signature=JSON.stringify([a.assignment_id,response,consent.checked===true]);
     if(!pending||pending.signature!==signature)pending={signature,id:crypto.randomUUID()};
     busy=true;
     const fields=[...form.querySelectorAll('input,select,textarea,button')];
@@ -118,7 +125,7 @@ function activityForm(block,request,shellId,assignmentState){
     try{
       const result=await request('/api/research/submissions',{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({assignmentId:a.assignment_id,response,clientRequestId:pending.id})
+        body:JSON.stringify({assignmentId:a.assignment_id,response,researchConsent:consent.checked===true,clientRequestId:pending.id})
       });
       if(!result.submission?.submission_id)throw Error('Server did not confirm saving.');
       savedStatus.textContent='Submitted · Attempt '+result.submission.attempt_no;

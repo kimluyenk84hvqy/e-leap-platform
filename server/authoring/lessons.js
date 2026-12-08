@@ -1,6 +1,6 @@
 import {getResearchDb,isBoundToExpectedPreviewDatabase} from '../_research-db.js';
 import {requireAuth,requireSameOrigin} from '../_auth.js';
-import {courseProfileById,validateCourseIdentity} from '../../assets/js/authoring/course-profile-registry.js';
+import {courseProfileById,validateCourseIdentity,skillTagIssues} from '../../assets/js/authoring/course-profile-registry.js';
 const fail=(res,status,error,code)=>res.status(status).json({ok:false,error,code});
 const goodId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{4,120}$/.test(v);
 export function validateServerLesson(lesson){
@@ -16,6 +16,8 @@ export function validateServerLesson(lesson){
  if(profile&&lesson.courseLabel!==profile.label)errors.push('Course name and ID mismatch');
  if(profile?.kind==='skills'&&validateCourseIdentity(lesson).some(e=>e.includes('Advanced Skills')))errors.push('Invalid Advanced Skills destination');
  if(profile?.kind!=='skills'&&lesson.advancedSkillId)errors.push('Skill path cannot be mixed with a textbook');
+ if(profile?.kind==='skill-area'&&lesson.courseLibraryShellId!==profile.shellId)errors.push('Skill-area destination mismatch');
+ errors.push(...skillTagIssues(lesson.skillTags));
  if(lesson.courseLessonKey!==undefined&&(typeof lesson.courseLessonKey!=='string'||
    lesson.courseLessonKey.toLowerCase()!==`${lesson.courseProfileId}:${lesson.lessonNumber}`.toLowerCase()))
   errors.push('Course lesson key must match the course and lesson number');
@@ -41,10 +43,11 @@ export default async function handler(req,res){
     return res.status(200).json({ok:true,draft:rows[0].lesson,revision:rows[0].revision,savedAt:rows[0].updated_at});
    }
    const rows=await sql`SELECT lesson_id,course_profile_id,advanced_skill_id,title,revision,updated_at,
-      lesson->>'lessonNumber' AS lesson_number,lesson->>'courseLessonKey' AS course_lesson_key
+      lesson->>'lessonNumber' AS lesson_number,lesson->>'courseLessonKey' AS course_lesson_key,
+      lesson->'skillTags' AS skill_tags
       FROM studio_lesson_drafts_v1 WHERE owner_user_id=${user.user_id}
       ORDER BY updated_at DESC LIMIT 30`;
-   return res.status(200).json({ok:true,drafts:rows.map(r=>({id:r.lesson_id,courseProfileId:r.course_profile_id,lessonNumber:r.lesson_number||'',courseLessonKey:r.course_lesson_key||undefined,advancedSkillId:r.advanced_skill_id,title:r.title,revision:r.revision,savedAt:r.updated_at}))});
+   return res.status(200).json({ok:true,drafts:rows.map(r=>({id:r.lesson_id,courseProfileId:r.course_profile_id,lessonNumber:r.lesson_number||'',courseLessonKey:r.course_lesson_key||undefined,advancedSkillId:r.advanced_skill_id,skillTags:r.skill_tags||undefined,title:r.title,revision:r.revision,savedAt:r.updated_at}))});
   }
   const lesson=req.body?.lesson,expected=req.body?.expectedRevision;
   const problems=validateServerLesson(lesson);

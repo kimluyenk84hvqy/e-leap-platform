@@ -1,0 +1,114 @@
+{
+ "schemaVersion": "1.0-acceptance-shells",
+ "note": "Served only by /api/research/content on the verified Preview (acceptance) deployment. Never in Production.",
+ "shells": [
+  {
+   "id": "medical-english-u01",
+   "parentId": "medical-english",
+   "name": "Unit 1 · TEST",
+   "type": "unit",
+   "order": 1,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "medical-english-u01-l01",
+   "parentId": "medical-english-u01",
+   "name": "U1.1 · TEST lesson (Medicine)",
+   "type": "lesson",
+   "order": 1,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "medical-english-u01-l02",
+   "parentId": "medical-english-u01",
+   "name": "U1.2 · TEST lesson (Medicine)",
+   "type": "lesson",
+   "order": 2,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "medical-english-u02",
+   "parentId": "medical-english",
+   "name": "Unit 2 · TEST",
+   "type": "unit",
+   "order": 2,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "medical-english-u02-l01",
+   "parentId": "medical-english-u02",
+   "name": "U2.1 · TEST lesson (Medicine)",
+   "type": "lesson",
+   "order": 1,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "medical-english-u02-l02",
+   "parentId": "medical-english-u02",
+   "name": "U2.2 · TEST lesson (Medicine)",
+   "type": "lesson",
+   "order": 2,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "english-for-pharmacy-u01",
+   "parentId": "english-for-pharmacy",
+   "name": "Unit 1 · TEST",
+   "type": "unit",
+   "order": 1,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "english-for-pharmacy-u01-l01",
+   "parentId": "english-for-pharmacy-u01",
+   "name": "U1.1 · TEST lesson (Pharmacy)",
+   "type": "lesson",
+   "order": 1,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "english-for-pharmacy-u01-l02",
+   "parentId": "english-for-pharmacy-u01",
+   "name": "U1.2 · TEST lesson (Pharmacy)",
+   "type": "lesson",
+   "order": 2,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "english-for-pharmacy-u02",
+   "parentId": "english-for-pharmacy",
+   "name": "Unit 2 · TEST",
+   "type": "unit",
+   "order": 2,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "english-for-pharmacy-u02-l01",
+   "parentId": "english-for-pharmacy-u02",
+   "name": "U2.1 · TEST lesson (Pharmacy)",
+   "type": "lesson",
+   "order": 1,
+   "status": "published",
+   "testContent": true
+  },
+  {
+   "id": "english-for-pharmacy-u02-l02",
+   "parentId": "english-for-pharmacy-u02",
+   "name": "U2.2 · TEST lesson (Pharmacy)",
+   "type": "lesson",
+   "order": 2,
+   "status": "published",
+   "testContent": true
+  }
+ ]
+}

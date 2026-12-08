@@ -4,11 +4,10 @@ import {validateServerLesson} from './lessons.js';
 
 import {resolveCourseSlot} from './course-slots.js';
 
-export function publicationBlockers(shellId, lesson) {
+export function publicationBlockers(shellId, lesson, slot = resolveCourseSlot(shellId)) {
   const problems = validateServerLesson(lesson);
   if (problems.length) return problems;
 
-  const slot = resolveCourseSlot(shellId);
   const mismatch = 'The draft does not match the selected Course ' +
     (slot?.courseProfileId === 'objective-first-b2' ? 'B2' : slot?.courseLabel) + ' lesson.';
   if (!slot || lesson.courseProfileId !== slot.courseProfileId ||
@@ -32,14 +31,14 @@ export function publicationBlockers(shellId, lesson) {
   return problems;
 }
 
-export async function recordCoursePublication(sql, {ownerId, draftId, revision, shellId}) {
+export async function recordCoursePublication(sql, {ownerId, draftId, revision, shellId, slot}) {
   const [draft] = await sql`
     SELECT lesson FROM studio_lesson_drafts_v1
     WHERE lesson_id = ${draftId} AND owner_user_id = ${ownerId} AND revision = ${revision}
   `;
   if (!draft) return {ok: false, code: 'VERSION_CONFLICT'};
 
-  const blockers = publicationBlockers(shellId, draft.lesson);
+  const blockers = publicationBlockers(shellId, draft.lesson, slot === undefined ? resolveCourseSlot(shellId) : slot);
   if (blockers.length) return {ok: false, code: 'QUALITY_GATE', blockers};
 
   const [saved] = await sql`

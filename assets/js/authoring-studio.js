@@ -15,7 +15,7 @@ import {sourceIntakeToStudioReviewScreen,projectJigsawRoleForReview} from './aut
 import {recommendTeachingMethod,previewStepInstructionEdit,acceptStepInstructionEdit,undoStepInstructionEdit,fingerprintReviewSource} from './authoring/studio-review-workbench.js';
 import {importResourceZip,rehydrateResourceBank,createResourceScreens,renderResourceStage,renderResourceProperties,wireResourceStage} from './authoring/resource-bank-assembly.js';
 import {E_LEAP_ACTIVITY_TYPES,E_LEAP_AUTHORING_LIBRARY} from './activity-registry.js';
-import {COURSE_PROFILES,courseProfileById,ADVANCED_SKILL_PATHS,courseIsSelectable,resolveCourseProfile,normaliseCourseIdentity,createCourseDraft,validateCourseIdentity} from './authoring/course-profile-registry.js';
+import {SKILL_TAGS,lessonHasSkill,COURSE_PROFILES,courseProfileById,ADVANCED_SKILL_PATHS,courseIsSelectable,resolveCourseProfile,normaliseCourseIdentity,createCourseDraft,validateCourseIdentity} from './authoring/course-profile-registry.js';
 import {fetchU6TeacherSource} from './authoring/u6-source-review.js';
 import {E_LEAP_THEME_DEFAULT,E_LEAP_THEME_PRESETS,E_LEAP_ALLOWED_FONTS,applyThemePreset} from './theme-tokens.js';
 import {E_LEAP_SMART_TEMPLATES,createSmartTemplate} from './smart-templates.js';
@@ -52,7 +52,7 @@ import {FUNCTION_SLIDES,createFunctionalSlide,renderFunctionalSlide,renderFuncti
 import {mountLayoutEditor,resetLayout,layoutSnapshot,createLayoutHistory,saveLayoutPreset,listLayoutPresets,applyLayoutPreset,setRegionBorder,borderForRegion,isTextLayoutRegion,textStyleForRegion,setRegionTextStyle,LAYOUT_TEXT_FONTS} from './authoring/visual-layout-editor.js';
 
 import {loadWorkspaceIndex,mountWorkspacePanel} from './authoring/workspace-panel.mjs';
-import {destinationFromLessonShell,sameDestination} from './authoring/course-destination.js';
+import {destinationFromLessonShell,sameDestination,loadDestinationCatalog} from './authoring/course-destination.js';
 
 const root=document.getElementById('studio');
 let workspaceExpanded=false;
@@ -80,7 +80,7 @@ const DEFAULT_THEME=E_LEAP_THEME_DEFAULT;
 const THEMES=E_LEAP_THEME_PRESETS;
 const LIBRARY=E_LEAP_AUTHORING_LIBRARY;
 const saveService=new ELeapAuthoringSaveService();
-let serverDraftIndex=[],savingDraft=false,pendingSave=false,adaptiveFocus='Reading',adaptivePlan=null;
+let draftSkillFilter='',serverDraftIndex=[],savingDraft=false,pendingSave=false,adaptiveFocus='Reading',adaptivePlan=null;
 let pdfAiFile=null,pdfAiExtracted=null,pdfAiBusy=false,pdfAiStart=1,pdfAiEnd=8,pdfAiRights=false,pdfAiConsent=false,pdfAiCapability=null,pdfAiMessage='Select a PDF and lesson pages; PDF bytes stay in your browser.';
 let pdfAiExpectedPassages=0,pdfAiSourceGate=null,pdfAiBatchRanges='',pdfAiBatchPlan=null,pdfAiBatchMessage='Plan a small batch by page ranges.';
 let nativeBrief='',nativeRange='',nativeDuration='',nativeCovers='';
@@ -232,7 +232,8 @@ function markDirty(){dirty=true;status('Unsaved changes');clearTimeout(autosaveT
  * the lesson number alone across courses. */
 async function openLessonShellDestination(shellId){
  try{
-  const dest=destinationFromLessonShell(shellId,await loadWorkspaceIndex());
+  const profile=courseProfileById(COURSE_PROFILES.find(p=>String(shellId).startsWith(p.shellId+'-u'))?.id);
+  const dest=destinationFromLessonShell(shellId,await loadWorkspaceIndex(),profile?.progression==='shell-tree'?await loadDestinationCatalog():null);
   courseDestination=dest;
   if(openedServerDraftId){
    if(!sameDestination(lesson,dest))throw Error('This draft belongs to a different course lesson.');
@@ -305,11 +306,12 @@ function courseSlotForLesson(){
  // Slot id = <course shell root>-uNN-lNN, derived from the Course Profile registry; no course or unit is named here.
  const profile=courseProfileById(lesson.courseProfileId);
  const m=/^U(\d{1,2})\.(\d{1,2})$/.exec(String(lesson.lessonNumber||''));
- if(!profile||profile.kind!=='coursebook'||!profile.shellId||!m)return false;
+ if(!profile||!['coursebook','skill-area'].includes(profile.kind)||!profile.shellId||!m)return false;
  const shellId=`${profile.shellId}-u${m[1].padStart(2,'0')}-l${m[2].padStart(2,'0')}`;
  const grants=teacherPermissions.map(p=>typeof p==='string'?p:p?.id||p?.name);
  const canPublish=verifiedUser?.role==='admin'||(verifiedUser?.role==='teacher'&&(
-  grants.includes('studio:publish:all')||(profile.id==='objective-first-b2'&&grants.includes('studio:publish:b2'))));
+  grants.includes('studio:publish:all')||(profile.kind==='skill-area'&&grants.includes('studio:publish:skills'))||
+  (profile.id==='objective-first-b2'&&grants.includes('studio:publish:b2'))));
  return canPublish?shellId:false;
 }
 async function publishCourseDraft(){
@@ -321,7 +323,8 @@ async function publishCourseDraft(){
  const revision=draftKey===`e-leap-studio-server-copy:${draftId}`
   ?openedServerRevision:Number(localStorage.getItem('e-leap-studio-server-revision:'+draftId));
  if(!Number.isSafeInteger(revision)||revision<1){status('Save the draft to Preview before publishing.');return true;}
- if(!window.confirm('Publish to '+lesson.courseLabel+' → Unit '+String(lesson.lessonNumber).replace(/^U(\d+)\..*/,'$1')+' → '+lesson.lessonNumber+'?'))return true;
+ const where=courseProfileById(lesson.courseProfileId)?.kind==='skill-area'?lesson.courseLabel+' → '+lesson.title+' ('+shellId+')':lesson.courseLabel+' → Unit '+String(lesson.lessonNumber).replace(/^U(\d+)\..*/,'$1')+' → '+lesson.lessonNumber;
+ if(!window.confirm('Publish to '+where+'?'))return true;
  coursePublishPending=true;
  try{
   status('Publishing the saved revision to '+lesson.courseLabel+'…');
@@ -346,7 +349,7 @@ function render(){
     <header class="studio-topbar">
       <div class="studio-brand"><div class="studio-logo">E</div><div><b>E-LEAP Authoring Studio</b><small data-studio-status>${dirty?'Unsaved changes':'Draft ready'}</small></div></div>
       <div class="studio-top-actions">
-        <a class="studio-btn primary" href="./index.html?view=gallery" target="_blank" rel="noopener">Template Gallery & Review</a><a class="studio-btn" href="./index.html?view=foundation" target="_blank" rel="noopener">Foundation Lab</a><a class="studio-btn" href="./index.html?view=methods" target="_blank" rel="noopener">Teaching Combo Library</a><button class="studio-btn" data-open-template-gallery>Choose Template</button><button type="button" class="studio-btn" data-import-document>Import PDF / PPTX</button><label class="studio-btn" style="cursor:pointer">Import Resource Pack<input type="file" accept=".zip" data-import-resource style="display:none"></label><a class="studio-btn" href="../index.html">← Platform</a><a class="studio-btn" href="?pilot=life-u12" title="Open the canonical LIFE Unit 12 acceptance draft">LIFE U12 pilot</a><select class="studio-btn" data-open-draft aria-label="Open a saved Studio draft"><option value="">Open saved draft…</option>${[...new Map([...readDraftIndex(),...serverDraftIndex.map(d=>({...d,course:d.courseProfileId}))].map(d=>[d.id,d])).values()].filter(d=>!lesson.courseProfileId||(d.courseProfileId||d.course)===lesson.courseProfileId).map(d=>`<option value="${esc(d.id)}">${esc(d.course||d.courseProfileId)} · ${esc(d.title)}</option>`).join('')}</select><button class="studio-btn" data-new>New lesson</button><button class="studio-btn" data-duplicate-lesson>Duplicate</button><button class="studio-btn" data-toggle-properties aria-pressed="${propertiesVisible?'true':'false'}">${propertiesVisible?'Hide properties':'Show properties'}</button><button class="studio-btn" data-quality>Quality check</button><button class="studio-btn" data-export>Export JSON</button><button class="studio-btn" data-save>Save draft</button><button class="studio-btn primary" data-publish>${verifiedUser?.role==='admin'||unit4CourseSlot()?'Publish candidate':'Request publish'}</button>
+        <a class="studio-btn primary" href="./index.html?view=gallery" target="_blank" rel="noopener">Template Gallery & Review</a><a class="studio-btn" href="./index.html?view=foundation" target="_blank" rel="noopener">Foundation Lab</a><a class="studio-btn" href="./index.html?view=methods" target="_blank" rel="noopener">Teaching Combo Library</a><button class="studio-btn" data-open-template-gallery>Choose Template</button><button type="button" class="studio-btn" data-import-document>Import PDF / PPTX</button><label class="studio-btn" style="cursor:pointer">Import Resource Pack<input type="file" accept=".zip" data-import-resource style="display:none"></label><a class="studio-btn" href="../index.html">← Platform</a><a class="studio-btn" href="?pilot=life-u12" title="Open the canonical LIFE Unit 12 acceptance draft">LIFE U12 pilot</a><select class="studio-btn" data-open-draft aria-label="Open a saved Studio draft"><option value="">Open saved draft…</option>${[...new Map([...readDraftIndex(),...serverDraftIndex.map(d=>({...d,course:d.courseProfileId}))].map(d=>[d.id,d])).values()].filter(d=>(!lesson.courseProfileId||(d.courseProfileId||d.course)===lesson.courseProfileId)&&lessonHasSkill(d,draftSkillFilter)).map(d=>`<option value="${esc(d.id)}">${esc(d.course||d.courseProfileId)} · ${esc(d.title)}</option>`).join('')}</select><select class="studio-btn" data-draft-skill-filter aria-label="Filter saved drafts by skill"><option value="">All skills</option>${SKILL_TAGS.map(k=>`<option value="${k}" ${draftSkillFilter===k?'selected':''}>${k}</option>`).join('')}</select><button class="studio-btn" data-new>New lesson</button><button class="studio-btn" data-duplicate-lesson>Duplicate</button><button class="studio-btn" data-toggle-properties aria-pressed="${propertiesVisible?'true':'false'}">${propertiesVisible?'Hide properties':'Show properties'}</button><button class="studio-btn" data-quality>Quality check</button><button class="studio-btn" data-export>Export JSON</button><button class="studio-btn" data-save>Save draft</button><button class="studio-btn primary" data-publish>${verifiedUser?.role==='admin'||courseSlotForLesson()?'Publish candidate':'Request publish'}</button>
       </div>
     </header>
     <details class="studio-workspaces" style="padding:8px 12px" ${workspaceExpanded?'open':''}><summary>Course Workspaces</summary><div data-workspace-host></div></details>
@@ -646,16 +649,22 @@ function renderContentMapper(){
 }
 function lessonProps(){
  const t=lesson.theme,active=resolveCourseProfile(lesson);
- const buttons=COURSE_PROFILES.filter(p=>p.kind!=='skills').map(p=>
+ const buttons=COURSE_PROFILES.filter(p=>p.kind==='coursebook'&&p.progression!=='shell-tree').map(p=>
   `<button type="button" class="studio-btn studio-course-choice ${active?.id===p.id?'primary':''}" data-select-course="${esc(p.id)}" ${p.availability==='planned'?'disabled aria-disabled="true" title="Course profile reserved for future textbook"':''}>${esc(p.label)}${p.availability==='planned'?'<small>Coming soon</small>':'<small>New separate draft</small>'}</button>`).join('');
  const skillButtons=COURSE_PROFILES.filter(p=>p.kind==='skills').map(p=>`<button type="button" class="studio-btn studio-course-choice ${active?.id===p.id?'primary':''}" data-select-course="${esc(p.id)}"> ${esc(p.label)}<small>New separate draft</small></button>`).join('');
+ // ESP, Advanced Skills and Skills Lab lessons are bound to a Courses lesson shell: start there.
+ const treeLinks=COURSE_PROFILES.filter(p=>p.progression==='shell-tree'&&p.availability==='active').map(p=>`<a class="studio-btn studio-course-choice ${active?.id===p.id?'primary':''}" href="../index.html" title="Open Courses → ${esc(p.label)} → lesson → Author in Studio">${esc(p.label)}<small>Start from its Courses lesson</small></a>`).join('');
+ const tags=lesson.skillTags||{},secondary=tags.secondary||[];
+ const tagFields=`<div class="studio-field"><label for="skill-primary">Primary skill (filter only)</label><select id="skill-primary" data-skill-primary><option value="">—</option>${SKILL_TAGS.map(k=>`<option value="${k}" ${tags.primary===k?'selected':''}>${k}</option>`).join('')}</select></div><fieldset class="studio-field" data-skill-secondary><legend>Secondary skills (up to 3)</legend>${SKILL_TAGS.map(k=>`<label><input type="checkbox" value="${k}" ${secondary.includes(k)?'checked':''} ${tags.primary===k?'disabled':''}> ${k}</label>`).join(' ')}</fieldset><p class="helper">Skill tags filter lessons; they never change where the lesson is published.</p>`;
  const skillPath=active?.kind==='skills'?`<div class="studio-field"><label for="advanced-skill-path">Advanced Skills branch</label><select id="advanced-skill-path" data-skill-path><option value="">Select a skill</option>${ADVANCED_SKILL_PATHS.map(p=>`<option value="${esc(p.id)}" ${lesson.advancedSkillId===p.id?'selected':''}>${esc(p.label)}</option>`).join('')}</select></div>`:'';
  return `<section class="property-section"><h3>Lesson</h3>
  <div class="studio-course-selector"><b>Textbook Library · Start a new lesson</b><div class="studio-course-options">${buttons}</div></div>
  <div class="studio-course-selector studio-skills-selector"><b>Specialised Skills</b><div class="studio-course-options">${skillButtons}</div></div>
+ <div class="studio-course-selector studio-tree-selector"><b>ESP · Advanced Skills · Skills Lab</b><div class="studio-course-options">${treeLinks}</div></div>
  <div class="token-note">Each choice creates a separate draft after confirmation. Your current lesson is never renamed or replaced.</div>
  <div class="studio-field"><label>Current library</label><input value="${esc(active?.label||lesson.courseLabel||'Unmapped legacy course')}" readonly aria-readonly="true"></div>
  ${skillPath}
+ ${tagFields}
  <div class="studio-course-selector studio-chatgpt-bridge" aria-label="ChatGPT-assisted authoring">
   <b>ChatGPT-Assisted Authoring</b>
   <p class="helper">Use the ChatGPT subscription you already have. No paid API connection: copy a review request, work with ChatGPT, then import its JSON reply.</p>
@@ -1279,6 +1288,16 @@ function wire(){
     lesson=createCourseDraft(id,modelCreateLesson);
     selectedScreen=selectedBlock=0;draftKey=`e-leap-studio-v1:${lesson.id}`;
     markDirty();render();
+  }));
+  document.querySelector('[data-draft-skill-filter]')?.addEventListener('change',e=>{draftSkillFilter=SKILL_TAGS.includes(e.target.value)?e.target.value:'';render();});
+  document.querySelector('[data-skill-primary]')?.addEventListener('change',e=>{
+    const primary=SKILL_TAGS.includes(e.target.value)?e.target.value:null;
+    lesson.skillTags={primary,secondary:(lesson.skillTags?.secondary||[]).filter(x=>x!==primary)};markDirty();render();
+  });
+  document.querySelectorAll('[data-skill-secondary] input').forEach(box=>box.addEventListener('change',()=>{
+    const picked=[...document.querySelectorAll('[data-skill-secondary] input:checked')].map(x=>x.value).filter(x=>SKILL_TAGS.includes(x));
+    if(picked.length>3){box.checked=false;status('Choose up to three secondary skills.');return;}
+    lesson.skillTags={primary:lesson.skillTags?.primary||null,secondary:picked};markDirty();render();
   }));
   document.querySelector('[data-skill-path]')?.addEventListener('change',e=>{
     if(resolveCourseProfile(lesson)?.kind!=='skills')return;

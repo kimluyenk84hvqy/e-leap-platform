@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import {createWorkspaceIndex} from '../assets/js/authoring/course-workspaces.mjs';
 import {destinationFromLessonShell,sameDestination} from '../assets/js/authoring/course-destination.js';
 import {validateNativePackage} from '../assets/js/authoring/native-blueprint.js';
-import {courseProfileById,validateCourseIdentity} from '../assets/js/authoring/course-profile-registry.js';
+import {courseProfileById,validateCourseIdentity,skillTagIssues} from '../assets/js/authoring/course-profile-registry.js';
 const {SourceTextModule,SyntheticModule}=vm;
 if(!SourceTextModule)throw Error('Run with node --experimental-vm-modules');
 
@@ -22,7 +22,7 @@ test('Courses lesson shells map to (course, lesson key), never to a lesson numbe
   assert.deepEqual([life.courseProfileId,life.lessonKey,life.unitTitle],['life','life:U4.1','Challenges']);
   assert.equal(life.lesson.sections,'ab','LIFE keeps its own section progression');
   assert.equal(destinationFromLessonShell('objective-pet-b1-u04-l01',index).lessonKey,'objective-pet-b1:U4.1');
-  assert.throws(()=>destinationFromLessonShell('medical-english-u01-l01',index),/not yet open/);
+  assert.throws(()=>destinationFromLessonShell('medical-english-u01-l01',index),/not published/,'ESP needs the Courses tree');
   assert.throws(()=>destinationFromLessonShell('objective-first-b2-u99-l01',index),/Unknown lesson/);
   assert.throws(()=>destinationFromLessonShell('objective-first-b2',index),/Not a Courses lesson/);
 
@@ -59,7 +59,7 @@ async function draftHandler(){
   const mocks={
     '../_research-db.js':{getResearchDb:()=>sql,isBoundToExpectedPreviewDatabase:()=>true},
     '../_auth.js':{requireSameOrigin:()=>true,requireAuth:async(req,res)=>req.actor},
-    '../../assets/js/authoring/course-profile-registry.js':{courseProfileById,validateCourseIdentity}
+    '../../assets/js/authoring/course-profile-registry.js':{courseProfileById,validateCourseIdentity,skillTagIssues}
   };
   const context=vm.createContext({process:{env:{VERCEL_ENV:'preview'}},console,Buffer});
   const module=new SourceTextModule(source,{context});const cache=new Map();

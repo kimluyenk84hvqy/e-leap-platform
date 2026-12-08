@@ -1,4 +1,5 @@
--- PROPOSAL — NOT APPLIED. Requires owner approval and a Neon branch dry run first.
+-- Status: the owner reported this applied on Neon Preview (2026-12-08). Evidence on the database itself:
+-- GET /api/research/bootstrap → contentStorage.publicationsSlotCheck must read "any-slot (20261208 applied)".
 -- The original table only accepts two shell_id values (B2 U4.1 / U4.2), so
 -- publishing any other Course slot fails at the database even though the API
 -- now resolves slots from the Course Profile registry.

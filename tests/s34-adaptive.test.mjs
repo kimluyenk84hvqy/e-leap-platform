@@ -3,7 +3,7 @@ const p={courseProfileId:'objective-first-b2',focus:'Reading',minutes:30,learner
 const source={sourceVerified:true,sourceRef:'p. 30',passage:'A sample',questions:[{text:'What?',answers:['A'],evidenceQuote:'A sample',why:'Explicit'}]};
 test('facts vs inference',()=>{assert.equal(suggestCoursePlan({...p,taskKind:'facts',source}).suggestions[0].id,'scanning-race');assert.equal(suggestCoursePlan({...p,taskKind:'inference',source}).suggestions[0].id,'claim-evidence-reading')});
 test('missing source never eligible',()=>assert.ok(suggestCoursePlan(p).suggestions.every(x=>!x.eligibleForTeacherReview&&!x.canPublish)));
-test('reserved course rejected',()=>assert.equal(suggestCoursePlan({...p,courseProfileId:'esp-pharmacy'}).ok,false));
+test('reserved course rejected',()=>assert.equal(suggestCoursePlan({...p,courseProfileId:'not-a-course'}).ok,false));
 test('legacy method stays blocked',()=>assert.ok(suggestCoursePlan({...p,paragraphCount:3,source}).suggestions.find(x=>x.id==='master-u6-reading-six-step').blockers.length));
 test('source and teacher choice unchanged',()=>{const before=JSON.stringify(source);const r=suggestCoursePlan({...p,source,selectedMethod:'reciprocal-reading'});assert.equal(r.selectedMethod,'reciprocal-reading');assert.equal(JSON.stringify(source),before);assert.equal(r.canPublish,false)});
 test('insufficient time and learners',()=>assert.ok(suggestCoursePlan({...p,source,minutes:1,learnerCount:1}).suggestions.every(x=>!x.eligibleForTeacherReview)));

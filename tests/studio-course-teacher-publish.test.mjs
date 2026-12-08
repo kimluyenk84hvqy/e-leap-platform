@@ -4,6 +4,8 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {publicationBlockers} from '../server/authoring/course-publication.js';
 import {resolveCourseSlot} from '../server/authoring/course-slots.js';
+import {SLOT} from '../assets/js/authoring/destination-catalog.js';
+import {COURSE_PROFILES} from '../assets/js/authoring/course-profile-registry.js';
 import {studioPermissions} from '../server/authoring/studio-entitlement.js';
 process.env.STUDIO_EDITOR_EMAILS='teacher@qa.test, Other@QA.test, editor@qa.test';
 process.env.STUDIO_B2_PUBLISHER_EMAILS='teacher@qa.test, Other@QA.test';
@@ -54,6 +56,9 @@ async function load(){
     }},
     './studio-entitlement.js':{studioPermissions},
     './course-slots.js':{resolveCourseSlot},
+    '../content/catalog.js':{loadOverlay:async()=>({shells:[]})},
+    '../../assets/js/authoring/destination-catalog.js':{SLOT},
+    '../../assets/js/authoring/course-profile-registry.js':{COURSE_PROFILES},
     './course-learner.js':{courseImage:()=>false,projectCourseLesson:x=>x,checkCourseActivity:()=>null}
   };
   const context=vm.createContext({process:{env:{VERCEL_ENV:'preview'}},console,Buffer,URLSearchParams});
