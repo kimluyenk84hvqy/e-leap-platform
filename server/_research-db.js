@@ -2,17 +2,26 @@ import { neon } from '@neondatabase/serverless';
 
 let sqlClient = null;
 
+const connectionKeys = [
+  'RESEARCH_DB_URL_DATABASE_URL',
+  'RESEARCH_DB_URL_POSTGRES_URL',
+  'RESEARCH_DB_URL',
+  'DATABASE_URL',
+  'POSTGRES_URL',
+  'POSTGRES_PRISMA_URL',
+  'NEON_DATABASE_URL'
+];
+
+export function researchDatabaseVariable(env = process.env) {
+  if (env.VERCEL_ENV === 'preview' && env.ELEAP_PREVIEW_DATABASE_URL) {
+    return 'ELEAP_PREVIEW_DATABASE_URL';
+  }
+  return connectionKeys.find(key => env[key]) ?? null;
+}
+
 function getConnectionString() {
-  return (
-    process.env.RESEARCH_DB_URL_DATABASE_URL ||
-    process.env.RESEARCH_DB_URL_POSTGRES_URL ||
-    process.env.RESEARCH_DB_URL ||
-    process.env.DATABASE_URL ||
-    process.env.POSTGRES_URL ||
-    process.env.POSTGRES_PRISMA_URL ||
-    process.env.NEON_DATABASE_URL ||
-    null
-  );
+  const key = researchDatabaseVariable();
+  return key ? process.env[key] : null;
 }
 
 export function getResearchDb() {
