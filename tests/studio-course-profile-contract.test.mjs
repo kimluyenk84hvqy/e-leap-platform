@@ -39,8 +39,13 @@ advanced.advancedSkillId='adv-writing';advanced.courseLibraryShellId='adv-writin
 assert.deepEqual(validateCourseIdentity(advanced),[]);
 advanced.courseLibraryShellId='adv-reading';
 assert.ok(validateCourseIdentity(advanced).some(x=>x.includes('destination')));
-const broken=createCourseDraft('objective-pet-b1',createLesson);
-assert.ok(validateCourseIdentity(broken).some(x=>x.includes('verified Platform shell')));
+// PET B1 and LIFE were opened for publication by owner decision (2026-12-08): their Courses shells are published.
+for(const id of ['objective-pet-b1','life']){
+ const opened=createCourseDraft(id,createLesson);
+ assert.deepEqual(validateCourseIdentity(opened),[],id+' draft passes identity checks');
+ opened.courseLibraryShellId='objective-first-b2';
+ assert.ok(validateCourseIdentity(opened).some(x=>x.includes('Course Library shell ID')),id+' wrong shell stays blocked');
+}
 const mem=new Map();globalThis.localStorage={getItem:key=>mem.get(key)||null,setItem:(key,value)=>mem.set(key,String(value))};
 const saver=new ELeapAuthoringSaveService();
 const draft=createCourseDraft('advanced-skills',createLesson);

@@ -2,21 +2,21 @@ import {auditLesson} from '../../assets/js/quality/quality-gate.js';
 import {auditAuditorium} from '../../assets/js/authoring/auditorium-quality.js';
 import {validateServerLesson} from './lessons.js';
 
-const slots = new Map([
-  ['objective-first-b2-u04-l01', 'U4.1'],
-  ['objective-first-b2-u04-l02', 'U4.2']
-]);
+import {resolveCourseSlot} from './course-slots.js';
 
 export function publicationBlockers(shellId, lesson) {
   const problems = validateServerLesson(lesson);
   if (problems.length) return problems;
 
-  if (!slots.has(shellId) || lesson.courseProfileId !== 'objective-first-b2' ||
-      lesson.lessonNumber !== slots.get(shellId)) {
-    return ['The draft does not match the selected Course B2 lesson.'];
+  const slot = resolveCourseSlot(shellId);
+  const mismatch = 'The draft does not match the selected Course ' +
+    (slot?.courseProfileId === 'objective-first-b2' ? 'B2' : slot?.courseLabel) + ' lesson.';
+  if (!slot || lesson.courseProfileId !== slot.courseProfileId ||
+      String(lesson.lessonNumber || '').toLowerCase() !== slot.lessonNumber.toLowerCase()) {
+    return [slot ? mismatch : 'The selected course lesson slot is not available for publication.'];
   }
-  if (lesson.courseLessonKey && lesson.courseLessonKey !== `objective-first-b2:${slots.get(shellId)}`) {
-    return ['The draft does not match the selected Course B2 lesson.'];
+  if (lesson.courseLessonKey && lesson.courseLessonKey.toLowerCase() !== slot.lessonKey.toLowerCase()) {
+    return [mismatch];
   }
 
   // Same rule as the Studio Quality Gate: AI-assisted drafts need the recorded
@@ -48,7 +48,11 @@ export async function recordCoursePublication(sql, {ownerId, draftId, revision, 
     SELECT ${shellId}, lesson_id, revision, owner_user_id, lesson
     FROM studio_lesson_drafts_v1
     WHERE lesson_id = ${draftId} AND owner_user_id = ${ownerId} AND revision = ${revision}
-    ON CONFLICT (shell_id) DO NOTHING
+    ON CONFLICT (shell_id) DO UPDATE SET
+      draft_revision = EXCLUDED.draft_revision, lesson = EXCLUDED.lesson, published_at = now()
+    WHERE studio_course_publications_v1.draft_id = EXCLUDED.draft_id
+      AND studio_course_publications_v1.published_by = EXCLUDED.published_by
+      AND studio_course_publications_v1.draft_revision < EXCLUDED.draft_revision
     RETURNING shell_id
   `;
   if (saved) return {ok: true, shellId};

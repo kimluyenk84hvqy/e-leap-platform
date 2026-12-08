@@ -4,29 +4,31 @@ import {recordCoursePublication} from './course-publication.js';
 import {studioPermissions} from './studio-entitlement.js';
 
 import {courseImage, projectCourseLesson, checkCourseActivity} from './course-learner.js';
+import {resolveCourseSlot} from './course-slots.js';
 
-const courseSlots=['objective-first-b2-u04-l01','objective-first-b2-u04-l02'];
-
-async function courseAccess(sql,user){
+async function courseAccess(sql,user,courseId){
   if(user.role!=='student'||String(user.student_id||'').trim().toUpperCase()==='TEST001')return true;
   const [membership]=await sql`SELECT 1 FROM auth_class_members m
     JOIN classes c ON c.class_id::text=m.class_id
     WHERE m.student_user_id=${user.user_id} AND m.status='active'
-      AND c.status='active' AND c.course_id='objective-first-b2'
+      AND c.status='active' AND c.course_id=${courseId}
     LIMIT 1`;
   return Boolean(membership);
 }
 
 // Teachers publish only their own saved drafts, and only into a course they
 // actively teach. Admins keep unrestricted publication rights.
-export async function teacherOwnsCourse(sql,user){
+export async function teacherOwnsCourse(sql,user,courseId='objective-first-b2'){
   if(user.role==='admin')return true;
-  if(user.role!=='teacher'||!studioPermissions(user).includes('studio:publish:b2'))return false;
+  const permissions=user.role==='teacher'?studioPermissions(user):[];
+  const allowed=permissions.includes('studio:publish:all')||
+    (courseId==='objective-first-b2'&&permissions.includes('studio:publish:b2'));
+  if(!allowed)return false;
   const [owned]=await sql`SELECT 1 FROM classes
     WHERE (teacher_id=${user.user_id} OR teacher_id IN (
       SELECT user_id FROM users WHERE external_auth_id=${String(user.user_id)}
     )) AND status='active'
-      AND course_id='objective-first-b2'
+      AND course_id=${courseId}
     LIMIT 1`;
   return Boolean(owned);
 }
@@ -35,10 +37,11 @@ async function readPublication(req,res){
   const staff=await requireAuth(req,res,['admin','teacher','student']);
   if(!staff)return;
   const shellId=req.query?.shellId;
-  if(!courseSlots.includes(shellId))return res.status(404).json({ok:false,error:'Unknown course lesson.'});
+  const slot=resolveCourseSlot(shellId);
+  if(!slot)return res.status(404).json({ok:false,error:'Unknown course lesson.'});
   try{
     const sql=getResearchDb();
-    if(!await courseAccess(sql,staff))return res.status(403).json({ok:false,error:'Active Course B2 membership is required.'});
+    if(!await courseAccess(sql,staff,slot.courseId))return res.status(403).json({ok:false,error:'Active '+slot.courseLabel+' membership is required.'});
     if(req.query?.summary==='1'){
       const [row]=await sql`SELECT shell_id, lesson->>'title' AS title
         FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
@@ -71,12 +74,13 @@ async function checkActivity(req,res){
   const student=await requireAuth(req,res,['student']);
   if(!student)return;
   const {shellId,blockId,values}=req.body||{};
-  if(!courseSlots.includes(shellId)||typeof blockId!=='string'||blockId.length>120){
+  const slot=resolveCourseSlot(shellId);
+  if(!slot||typeof blockId!=='string'||blockId.length>120){
     return res.status(400).json({ok:false,error:'Invalid activity.'});
   }
   try{
     const sql=getResearchDb();
-    if(!await courseAccess(sql,student))return res.status(403).json({ok:false,error:'Active Course B2 membership is required.'});
+    if(!await courseAccess(sql,student,slot.courseId))return res.status(403).json({ok:false,error:'Active '+slot.courseLabel+' membership is required.'});
     const [row]=await sql`SELECT lesson FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
     const score=row&&checkCourseActivity(row.lesson,blockId,values);
     if(!score)return res.status(422).json({ok:false,error:'Activity or response is unavailable.'});
@@ -102,16 +106,16 @@ export default async function publishCourse(req, res) {
   if (!publisher) return;
 
   const {draftId, revision, shellId} = req.body || {};
+  const slot = resolveCourseSlot(shellId);
   if (typeof draftId !== 'string' || !/^[a-zA-Z0-9_-]{4,120}$/.test(draftId) ||
-      !Number.isSafeInteger(revision) || revision < 1 ||
-      !courseSlots.includes(shellId)) {
-    return res.status(400).json({ok: false, error: 'A saved draft revision and a Unit 4 lesson slot are required.'});
+      !Number.isSafeInteger(revision) || revision < 1 || !slot) {
+    return res.status(400).json({ok: false, error: 'A saved draft revision and a valid published-course lesson slot are required.'});
   }
 
   try {
     const sql = getResearchDb();
-    if (!await teacherOwnsCourse(sql, publisher)) {
-      return res.status(403).json({ok: false, error: 'B2 publication permission and an active Objective First B2 class taught by you are required to publish.'});
+    if (!await teacherOwnsCourse(sql, publisher, slot.courseId)) {
+      return res.status(403).json({ok: false, error: 'Publication permission and an active '+slot.courseLabel+' class taught by you are required to publish.'});
     }
     const result = await recordCoursePublication(sql, {
       ownerId: publisher.user_id, draftId, revision, shellId
@@ -121,7 +125,12 @@ export default async function publishCourse(req, res) {
       return res.status(422).json({...result, error: result.blockers.join(' · ')});
     }
     return res.status(409).json({...result, error: 'The draft revision or course slot changed. Reopen the saved draft.'});
-  } catch {
+  } catch (error) {
+    // 23514 = CHECK violation: the table still only accepts the original two slots.
+    if (error?.code === '23514') {
+      return res.status(503).json({ok: false, code: 'MIGRATION_PENDING',
+        error: 'Course publication storage has not been upgraded for this lesson slot yet.'});
+    }
     return res.status(503).json({ok: false, error: 'Course publication storage is unavailable.'});
   }
 }

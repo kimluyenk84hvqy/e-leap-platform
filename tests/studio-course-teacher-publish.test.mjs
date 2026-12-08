@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 import {publicationBlockers} from '../server/authoring/course-publication.js';
+import {resolveCourseSlot} from '../server/authoring/course-slots.js';
 import {studioPermissions} from '../server/authoring/studio-entitlement.js';
 process.env.STUDIO_EDITOR_EMAILS='teacher@qa.test, Other@QA.test, editor@qa.test';
 process.env.STUDIO_B2_PUBLISHER_EMAILS='teacher@qa.test, Other@QA.test';
@@ -52,6 +53,7 @@ async function load(){
       state.published.set(shellId,{draftId,ownerId});return {ok:true,shellId};
     }},
     './studio-entitlement.js':{studioPermissions},
+    './course-slots.js':{resolveCourseSlot},
     './course-learner.js':{courseImage:()=>false,projectCourseLesson:x=>x,checkCourseActivity:()=>null}
   };
   const context=vm.createContext({process:{env:{VERCEL_ENV:'preview'}},console,Buffer,URLSearchParams});
@@ -85,7 +87,11 @@ test('Teacher publishes own saved revision into Unit 4 only when teaching an act
   out=res();await handler(post(TEACHER),out);assert.equal(out.code,200,'class uses linked research identity');
   assert.deepEqual(state.published.get('objective-first-b2-u04-l01'),{draftId:'qa-b2-u41',ownerId:TEACHER.user_id});
   out=res();await handler(post(TEACHER),out);assert.equal(out.code,409,'published slot is not overwritten');
-  out=res();await handler(post(TEACHER,{shellId:'objective-first-b2-u05-l01'}),out);assert.equal(out.code,400);
+  // Slots are resolved from the registry/progression, not a fixed Unit 4 list.
+  out=res();await handler(post(TEACHER,{shellId:'objective-first-b2-u99-l01'}),out);assert.equal(out.code,400,'lesson outside the official progression');
+  out=res();await handler(post(TEACHER,{shellId:'objective-pet-b1-u20-l01'}),out);assert.equal(out.code,400,'lesson without a Courses shell');
+  out=res();await handler(post(TEACHER,{shellId:'objective-pet-b1-u04-l01'}),out);assert.equal(out.code,403,'PET slot needs the generic publisher grant and a PET class');
+  out=res();await handler(post(TEACHER,{shellId:'objective-first-b2-u05-l01'}),out);assert.equal(out.code,200,'valid B2 slot outside Unit 4');
 });
 
 test('Admin keeps publication rights without a class',async()=>{

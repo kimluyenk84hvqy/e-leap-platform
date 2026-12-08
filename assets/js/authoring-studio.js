@@ -15,7 +15,7 @@ import {sourceIntakeToStudioReviewScreen,projectJigsawRoleForReview} from './aut
 import {recommendTeachingMethod,previewStepInstructionEdit,acceptStepInstructionEdit,undoStepInstructionEdit,fingerprintReviewSource} from './authoring/studio-review-workbench.js';
 import {importResourceZip,rehydrateResourceBank,createResourceScreens,renderResourceStage,renderResourceProperties,wireResourceStage} from './authoring/resource-bank-assembly.js';
 import {E_LEAP_ACTIVITY_TYPES,E_LEAP_AUTHORING_LIBRARY} from './activity-registry.js';
-import {COURSE_PROFILES,ADVANCED_SKILL_PATHS,courseIsSelectable,resolveCourseProfile,normaliseCourseIdentity,createCourseDraft,validateCourseIdentity} from './authoring/course-profile-registry.js';
+import {COURSE_PROFILES,courseProfileById,ADVANCED_SKILL_PATHS,courseIsSelectable,resolveCourseProfile,normaliseCourseIdentity,createCourseDraft,validateCourseIdentity} from './authoring/course-profile-registry.js';
 import {fetchU6TeacherSource} from './authoring/u6-source-review.js';
 import {E_LEAP_THEME_DEFAULT,E_LEAP_THEME_PRESETS,E_LEAP_ALLOWED_FONTS,applyThemePreset} from './theme-tokens.js';
 import {E_LEAP_SMART_TEMPLATES,createSmartTemplate} from './smart-templates.js';
@@ -301,16 +301,19 @@ async function saveDraft(){
  }
 }
 let coursePublishPending=false;
-function unit4CourseSlot(){
- const slots={'U4.1':'objective-first-b2-u04-l01','U4.2':'objective-first-b2-u04-l02'};
- const shellId=lesson.courseProfileId==='objective-first-b2'&&slots[lesson.lessonNumber];
- const canPublish=verifiedUser?.role==='admin'||(
-  verifiedUser?.role==='teacher'&&teacherPermissions.includes('studio:publish:b2')
- );
- return shellId&&canPublish?shellId:false;
+function courseSlotForLesson(){
+ // Slot id = <course shell root>-uNN-lNN, derived from the Course Profile registry; no course or unit is named here.
+ const profile=courseProfileById(lesson.courseProfileId);
+ const m=/^U(\d{1,2})\.(\d{1,2})$/.exec(String(lesson.lessonNumber||''));
+ if(!profile||profile.kind!=='coursebook'||!profile.shellId||!m)return false;
+ const shellId=`${profile.shellId}-u${m[1].padStart(2,'0')}-l${m[2].padStart(2,'0')}`;
+ const grants=teacherPermissions.map(p=>typeof p==='string'?p:p?.id||p?.name);
+ const canPublish=verifiedUser?.role==='admin'||(verifiedUser?.role==='teacher'&&(
+  grants.includes('studio:publish:all')||(profile.id==='objective-first-b2'&&grants.includes('studio:publish:b2'))));
+ return canPublish?shellId:false;
 }
-async function publishUnit4CourseDraft(){
- const shellId=unit4CourseSlot();
+async function publishCourseDraft(){
+ const shellId=courseSlotForLesson();
  if(!shellId)return false;
  if(coursePublishPending)return true;
  if(dirty||savingDraft||pendingSave){status('Finish saving the current draft before publishing.');return true;}
@@ -318,12 +321,12 @@ async function publishUnit4CourseDraft(){
  const revision=draftKey===`e-leap-studio-server-copy:${draftId}`
   ?openedServerRevision:Number(localStorage.getItem('e-leap-studio-server-revision:'+draftId));
  if(!Number.isSafeInteger(revision)||revision<1){status('Save the draft to Preview before publishing.');return true;}
- if(!window.confirm('Publish to Objective First B2 → Unit 4 → '+lesson.lessonNumber+'?'))return true;
+ if(!window.confirm('Publish to '+lesson.courseLabel+' → Unit '+String(lesson.lessonNumber).replace(/^U(\d+)\..*/,'$1')+' → '+lesson.lessonNumber+'?'))return true;
  coursePublishPending=true;
  try{
-  status('Publishing the saved revision to Course B2…');
+  status('Publishing the saved revision to '+lesson.courseLabel+'…');
   await saveService.publishCourse({draftId,revision,shellId});
-  if(lesson.id===draftId)status('Course B2 publication saved.');
+  if(lesson.id===draftId)status(lesson.courseLabel+' publication saved.');
  }catch(error){
   if(lesson.id===draftId)status('Publish failed: '+error.message);
  }finally{coursePublishPending=false;}
@@ -1506,7 +1509,7 @@ function wire(){
   document.querySelector('[data-export]')?.addEventListener('click',exportJSON);
   document.querySelector('[data-quality]')?.addEventListener('click',()=>document.querySelector('[data-quality-panel]').classList.add('open'));
   document.querySelector('[data-close-quality]')?.addEventListener('click',()=>document.querySelector('[data-quality-panel]').classList.remove('open'));
-  document.querySelector('[data-publish]')?.addEventListener('click',async()=>{if(await publishUnit4CourseDraft())return;const blocking=runQuality().filter(x=>x[0]==='error');status(blocking.length?`Fix ${blocking.length} blocking issue(s) before publish`:(verifiedUser?.role==='admin'?'Publishing candidate…':'Publish request staged for review'));if(blocking.length){document.querySelector('[data-quality-panel]').classList.add('open')}else if(verifiedUser?.role==='admin'){saveService.publish(lesson).then(()=>status('Server acknowledged publication request. Verify the published version before sharing.')).catch(error=>{status('Publish failed: '+error.message);document.querySelector('[data-quality-panel]')?.classList.add('open')})}});
+  document.querySelector('[data-publish]')?.addEventListener('click',async()=>{if(await publishCourseDraft())return;const blocking=runQuality().filter(x=>x[0]==='error');status(blocking.length?`Fix ${blocking.length} blocking issue(s) before publish`:(verifiedUser?.role==='admin'?'Publishing candidate…':'Publish request staged for review'));if(blocking.length){document.querySelector('[data-quality-panel]').classList.add('open')}else if(verifiedUser?.role==='admin'){saveService.publish(lesson).then(()=>status('Server acknowledged publication request. Verify the published version before sharing.')).catch(error=>{status('Publish failed: '+error.message);document.querySelector('[data-quality-panel]')?.classList.add('open')})}});
   document.querySelector('[data-new]')?.addEventListener('click',()=>{
     const profile=resolveCourseProfile(lesson);
     if(!profile||!courseIsSelectable(profile.id)){status('Choose a valid Course Profile to create a new lesson.');return;}

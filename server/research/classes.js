@@ -15,7 +15,7 @@ export default async function handler(req,res){
     }
     if(req.method==='POST'){
       if(!requireSameOrigin(req,res))return; if(!['teacher','admin'].includes(user.role))return res.status(403).json({ok:false,error:'Teacher or admin required'});
-      const {className,courseId=null,academicYear=null}=req.body||{}; if(!String(className||'').trim())return res.status(400).json({ok:false,error:'className is required'});
+      const {className,courseId=null,academicYear=null}=req.body||{}; if(courseId!==null&&!['objective-first-b2','objective-pet-b1','life'].includes(courseId))return res.status(400).json({ok:false,error:'Unknown course'}); if(!String(className||'').trim())return res.status(400).json({ok:false,error:'className is required'});
       let teacherId=user.user_id;
       if(user.role==='teacher'){
         try{teacherId=await ensureResearchStaffUser(sql,user)}catch(e){console.warn('legacy research-user bridge unavailable; creating class with auth identity',e?.message||e)}
