@@ -444,8 +444,12 @@ function applyB2U41VisualPolish(){
 .b2-u41-polish .studio-asset img{max-width:100%;max-height:46vh;object-fit:contain;border-radius:12px}
 .b2-u41-polish .local-answer-box{min-width:0}
 .b2-u41-polish .local-answer-box :is(input:not([type=checkbox]),select,textarea){max-width:100%;min-width:0}
-.b2-u41-polish .local-preview-key{padding:.55em .75em;border-left:4px solid #287c49;background:#e6f5e9;color:#163e28;overflow-wrap:anywhere}
 .b2-u41-polish .local-preview-item{min-width:0}
+.b2-u41-polish .lesson-canvas{--b2-reading-size:clamp(21px,1.9vw,29px)}
+.b2-u41-polish .lesson-canvas.auditorium-preview{--b2-reading-size:clamp(27px,2.15vw,36px)}
+.b2-u41-polish :is(.canvas-instruction,.b2-step-instruction,.activity-prompt,.local-preview-item>label,.studio-text-role.role-body,.option-demo,.local-preview-item input,.local-preview-item select,.local-preview-item textarea){font-size:var(--b2-reading-size);line-height:1.4}
+.b2-u41-polish .auditorium-preview .local-preview-key{font-size:var(--b2-reading-size)}
+
 .b2-u41-polish .studio-text-role{overflow-wrap:anywhere;line-height:1.45}
 .b2-u41-polish .aud-reading-regions{gap:16px;min-width:0}
 .b2-u41-polish .aud-reading-region{min-width:0;scrollbar-gutter:stable}
@@ -470,7 +474,7 @@ function applyB2U41VisualPolish(){
 .b2-u41-polish .b2-focus-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .b2-u41-polish .b2-focus-panel{min-width:0;background:white;border:1px solid #cfe3d5;border-radius:14px;padding:12px;max-height:55vh;overflow:auto;scrollbar-gutter:stable}
 .b2-u41-polish .b2-panel-title{font-size:1em;position:sticky;top:-12px;z-index:2;background:#edf6ef;color:#174b30;padding:10px;margin:-12px -12px 10px;border-bottom:1px solid #cfe3d5}
-.b2-u41-polish .b2-focus-source .studio-text-role{font-size:1em;line-height:1.55}
+.b2-u41-polish .b2-focus-source .studio-text-role{font-size:var(--b2-reading-size,1em);line-height:1.55}
 .b2-u41-polish .b2-focus-task textarea{width:100%;min-height:100px;resize:vertical}
 .b2-u41-polish[data-lesson-slide="11"] .b2-focus-task textarea{min-height:170px}
 .b2-u41-polish .b2-home-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
