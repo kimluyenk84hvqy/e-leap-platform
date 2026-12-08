@@ -371,11 +371,46 @@ function render(){
   wireCourseWorkspaces();
 }
 // Scoped, reversible visual projection: no saved lesson data is rewritten.
+function isB2U41(){return lesson.courseProfileId==='objective-first-b2'&&lesson.lessonNumber==='U4.1';}
+function renderB2U41ActivityLayout(screen){
+  const active=comboStep(screen);
+  const stage=String(screen.stage||'');
+  const target=/reading|speaking|writing/i.test(stage);
+  if(!target||screen.sourceReviewDraft||screen.pictureReveal?.step===active?.id&&screen.pictureReveal)return null;
+  const visible=screen.blocks.map((b,i)=>({b,html:renderBlock(b,i)})).filter(x=>x.html);
+  const passage=x=>x.b.type==='text'&&/^[A-E]\s*·\s*[^\n]+\n/.test(String(x.b.content?.text||''));
+  const reading=/reading/i.test(stage);
+  const home=screen.sharedPedagogy?.experts&&active?.id==='tab-3';
+  const source=visible.filter(x=>reading?passage(x):['text','image','audio','video'].includes(x.b.type));
+  if(reading&&!source.length&&!home)source.push(...visible.filter(x=>x.b.type==='text'));
+  const sourceSet=new Set(source);
+  const tasks=visible.filter(x=>!sourceSet.has(x));
+  const section=(items,label,kind)=>'<section class="b2-focus-panel b2-focus-'+kind+'" aria-label="'+esc(label)+'" tabindex="0"><h2 class="b2-panel-title">'+esc(label)+'</h2>'+items.map(x=>x.html).join('')+'</section>';
+  const headings=reading?['Read the source','Work with the text']:/speaking/i.test(stage)?['Language bank','Prepare your response']:['Task & language support','Your work'];
+  if(home)return '<div class="b2-home-notes">'+visible.map(x=>x.html).join('')+'</div>';
+  if(!source.length||!tasks.length)return null;
+  return '<div class="b2-focus-grid">'+section(source,headings[0],'source')+section(tasks,headings[1],'task')+'</div>';
+}
 function applyB2U41VisualPolish(){
   const shell=root.querySelector('.studio-shell');
-  if(!shell||lesson.courseProfileId!=='objective-first-b2'||lesson.lessonNumber!=='U4.1')return;
+  if(!shell||!isB2U41())return;
   shell.classList.add('b2-u41-polish');
   shell.dataset.lessonSlide=String(selectedScreen+1);
+  const canvas=shell.querySelector('.lesson-canvas');
+  const active=comboStep(currentScreen());
+  const nav=canvas?.querySelector('.combo-step-nav');
+  if(nav&&active?.instruction&&!layoutEditMode){
+    const note=document.createElement('p');note.className='b2-step-instruction';note.textContent=active.instruction;nav.after(note);
+  }
+  if(canvas&&['teacher','admin','presentation'].includes(previewRole)&&!layoutEditMode){
+    const keys=[...canvas.querySelectorAll('[data-local-action="reveal"]:not(:disabled)')];
+    if(keys.length>1){
+      const bar=document.createElement('div');bar.className='b2-step-actions';
+      const button=document.createElement('button');button.type='button';button.className='studio-btn primary';button.textContent='Show answer · this step';
+      button.onclick=()=>canvas.querySelectorAll('[data-local-action="reveal"]:not(:disabled)').forEach(el=>el.click());
+      bar.append(button);(canvas.querySelector('.b2-step-instruction')||nav||canvas.querySelector('.canvas-hero'))?.after(bar);
+    }
+  }
   if(document.getElementById('b2-u41-visual-polish'))return;
   const style=document.createElement('style');
   style.id='b2-u41-visual-polish';
@@ -399,6 +434,20 @@ function applyB2U41VisualPolish(){
 .b2-u41-polish .aud-reading-regions{gap:16px;min-width:0}
 .b2-u41-polish .aud-reading-region{min-width:0;scrollbar-gutter:stable}
 .b2-u41-polish .aud-compact-grid{gap:12px}
+.b2-u41-polish .b2-step-instruction{margin:8px 0 14px;padding:10px 14px;border-left:4px solid #287c49;background:#e9f4ed;line-height:1.4}
+.b2-u41-polish .b2-step-actions{display:flex;justify-content:flex-end;margin:8px 0}
+.b2-u41-polish .b2-focus-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.b2-u41-polish .b2-focus-panel{min-width:0;background:white;border:1px solid #cfe3d5;border-radius:14px;padding:12px;max-height:55vh;overflow:auto;scrollbar-gutter:stable}
+.b2-u41-polish .b2-panel-title{font-size:1em;position:sticky;top:-12px;z-index:2;background:#edf6ef;color:#174b30;padding:10px;margin:-12px -12px 10px;border-bottom:1px solid #cfe3d5}
+.b2-u41-polish .b2-focus-source .studio-text-role{font-size:1em;line-height:1.55}
+.b2-u41-polish .b2-focus-task textarea{width:100%;min-height:100px;resize:vertical}
+.b2-u41-polish[data-lesson-slide="11"] .b2-focus-task textarea{min-height:170px}
+.b2-u41-polish .b2-home-notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.b2-u41-polish .b2-home-notes .block[data-slot="passage"]{grid-column:1/-1}
+.b2-u41-polish .jigsaw-assignment-picker{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.b2-u41-polish .jigsaw-assignment-picker [aria-pressed="true"]{background:#174b30;color:white;border-color:#174b30}
+.b2-u41-polish .local-preview-evidence,.b2-u41-polish .local-preview-why{padding:8px 12px;background:#f1f7f2;border-left:3px solid #80a88e;overflow-wrap:anywhere}
+@media(max-width:800px){.b2-u41-polish .b2-focus-grid,.b2-u41-polish .b2-home-notes{grid-template-columns:1fr}.b2-u41-polish .b2-focus-panel{max-height:none}}
 .b2-u41-polish[data-lesson-slide="1"] .layout-hero .canvas-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}
 .b2-u41-polish[data-lesson-slide="1"] .studio-text-role{font-weight:650;line-height:1.5}
 .b2-u41-polish[data-lesson-slide="2"] .cert-aim-card{border-color:#c5ddcd;border-top-color:#21643e;background:#fff}
@@ -455,7 +504,7 @@ function renderPublishedCourse(){
 }
 function renderCanvas(s){
  if(s.sourceReviewDraft&&['student','guest','presentation'].includes(previewRole))return '<div class="canvas-wrap"><section class="lesson-canvas"><p class="studio-no-content">This source activity is awaiting teacher review and is not available to learners.</p></section></div>';
- if(s.resourceStage)return renderResourceStage(s,lesson.resourceBank,previewRole);if(s.functionalDraft)return renderFunctionalSlide(s,previewRole);if(s.methodDraft)return renderMethodTemplateCanvas(s,previewRole,u6SourceByScreen.get(s.id)||null,u6AnswersByScreen.get(s.id+':'+(u6AccountByScreen.get(s.id)||'A'))||{},u6AccountByScreen.get(s.id)||'A',u6SourceErrors.get(s.id)||'');if(s.certifiedTemplate)return renderCertifiedVisual(s,previewRole,certifiedQuestionIndex.get(s.id)||0,certifiedAnswers.has(s.id),certifiedResponses.get(s.id+':'+(certifiedQuestionIndex.get(s.id)||0))||'');const t=lesson.theme;return `<div class="canvas-wrap" style="${auditoriumVariables()};--canvas-font:${cssFont(t.fontFamily)};--canvas-title-size:${Number(t.titleSize)||36}px;--canvas-body-size:${Number(t.bodySize)||18}px;--canvas-text:${safeColor(t.textColor,'#173f38')};--canvas-accent:${safeColor(t.accentColor,'#0d7d6d')};--canvas-bg:${safeColor(t.backgroundColor,'#fff')}"><div class="preview-strip"><b>${cap(previewRole)} preview</b><span>${esc(t.preset)} · ${esc(t.fontFamily)}</span></div><section class="lesson-canvas ${previewRole==='presentation'?'auditorium-preview':''} layout-${esc(s.layout||'standard')} template-${esc(s.templateId||'custom')} variant-${esc(s.visualVariant||'default')} preview-${esc(previewRole)}"><header class="canvas-hero"><div class="canvas-kicker">${esc(s.stage||'')}</div><h1 class="canvas-title" contenteditable="${!['student','guest','presentation'].includes(previewRole)}" data-edit="screen-title">${esc(s.title||'')}</h1><p class="canvas-instruction" contenteditable="${!['student','guest','presentation'].includes(previewRole)}" data-edit="screen-instruction">${esc(s.instruction||'')}</p></header><div class="canvas-body">${renderComboSteps(s)}${renderPedagogy(s,previewRole)}${previewRole==='presentation'&&!s.sourceReviewDraft?renderReadingRegions(s,renderBlock,renderRoleReviewBlocks):renderRoleReviewBlocks(s)}${['student','guest','presentation'].includes(previewRole)&&!s.blocks.some(b=>(!b.comboStep||b.comboStep===comboStep(s)?.id)&&learnerBlockReady(b))?'<p class="studio-no-content">This activity is not yet available.</p>':''}${['student','guest','presentation'].includes(previewRole)?'':'<div class="add-block"><button class="studio-btn primary" data-open-library>+ Add content / activity</button></div>'}</div></section></div>`}
+ if(s.resourceStage)return renderResourceStage(s,lesson.resourceBank,previewRole);if(s.functionalDraft)return renderFunctionalSlide(s,previewRole);if(s.methodDraft)return renderMethodTemplateCanvas(s,previewRole,u6SourceByScreen.get(s.id)||null,u6AnswersByScreen.get(s.id+':'+(u6AccountByScreen.get(s.id)||'A'))||{},u6AccountByScreen.get(s.id)||'A',u6SourceErrors.get(s.id)||'');if(s.certifiedTemplate)return renderCertifiedVisual(s,previewRole,certifiedQuestionIndex.get(s.id)||0,certifiedAnswers.has(s.id),certifiedResponses.get(s.id+':'+(certifiedQuestionIndex.get(s.id)||0))||'');const t=lesson.theme;return `<div class="canvas-wrap" style="${auditoriumVariables()};--canvas-font:${cssFont(t.fontFamily)};--canvas-title-size:${Number(t.titleSize)||36}px;--canvas-body-size:${Number(t.bodySize)||18}px;--canvas-text:${safeColor(t.textColor,'#173f38')};--canvas-accent:${safeColor(t.accentColor,'#0d7d6d')};--canvas-bg:${safeColor(t.backgroundColor,'#fff')}"><div class="preview-strip"><b>${cap(previewRole)} preview</b><span>${esc(t.preset)} · ${esc(t.fontFamily)}</span></div><section class="lesson-canvas ${previewRole==='presentation'?'auditorium-preview':''} layout-${esc(s.layout||'standard')} template-${esc(s.templateId||'custom')} variant-${esc(s.visualVariant||'default')} preview-${esc(previewRole)}"><header class="canvas-hero"><div class="canvas-kicker">${esc(s.stage||'')}</div><h1 class="canvas-title" contenteditable="${!['student','guest','presentation'].includes(previewRole)}" data-edit="screen-title">${esc(s.title||'')}</h1><p class="canvas-instruction" contenteditable="${!['student','guest','presentation'].includes(previewRole)}" data-edit="screen-instruction">${esc(s.instruction||'')}</p></header><div class="canvas-body">${renderComboSteps(s)}${renderPedagogy(s,previewRole)}${(isB2U41()&&!layoutEditMode?renderB2U41ActivityLayout(s):null)??(previewRole==='presentation'&&!s.sourceReviewDraft?renderReadingRegions(s,renderBlock,renderRoleReviewBlocks):renderRoleReviewBlocks(s))}${['student','guest','presentation'].includes(previewRole)&&!s.blocks.some(b=>(!b.comboStep||b.comboStep===comboStep(s)?.id)&&learnerBlockReady(b))?'<p class="studio-no-content">This activity is not yet available.</p>':''}${['student','guest','presentation'].includes(previewRole)?'':'<div class="add-block"><button class="studio-btn primary" data-open-library>+ Add content / activity</button></div>'}</div></section></div>`}
 function renderRoleReviewBlocks(s){
  const pictures=activePictureGroup(s);
  if(pictures&&!s.sourceReviewDraft){const hidden=new Set(pictures.flatMap(p=>[p.modelId,p.imageId]));return s.blocks.map((b,i)=>hidden.has(b.id)?'':renderBlock(b,i)).join('')+renderPictureReveal(s,previewRole);}
