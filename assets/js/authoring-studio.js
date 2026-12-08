@@ -376,8 +376,30 @@ function renderB2U41ActivityLayout(screen){
   const active=comboStep(screen);
   const stage=String(screen.stage||'');
   const target=/reading|speaking|writing/i.test(stage);
-  if(!target||screen.sourceReviewDraft||screen.pictureReveal?.step===active?.id&&screen.pictureReveal)return null;
+  if(screen.sourceReviewDraft||(screen.pictureReveal&&screen.pictureReveal.step===active?.id))return null;
   const visible=screen.blocks.map((b,i)=>({b,html:renderBlock(b,i)})).filter(x=>x.html);
+  if(!target){
+    const tasks=visible.filter(x=>!['text','image','audio','video'].includes(x.b.type));
+    const media=visible.filter(x=>x.b.type==='image');
+    const text=visible.filter(x=>x.b.type==='text');
+    const grid=(items,kind)=>'<div class="b2-short-grid b2-short-'+kind+'">'+items.map(x=>x.html).join('')+'</div>';
+    if(stage==='Review'&&tasks.length){
+      const exit=screen.title==='Exit ticket';
+      if(exit){
+        const recall=[],reflect=[];let group=recall;
+        for(const item of visible){if(item.b.type==='text'&&/^Apply\s*&\s*reflect/i.test(item.b.content?.text||''))group=reflect;group.push(item);}
+        return '<div class="b2-focus-grid">'+grid(recall,'recall')+grid(reflect,'reflect')+'</div>';
+      }
+      return text.map(x=>x.html).join('')+grid(tasks,'recall');
+    }
+    if(['Opener','Vocabulary'].includes(stage)&&media.length===1&&tasks.length){
+      return '<div class="b2-focus-grid b2-photo-task"><section class="b2-focus-panel b2-photo-source" aria-label="Photograph">'+media[0].html+'</section><section class="b2-focus-panel b2-focus-task" aria-label="Learning tasks">'+visible.filter(x=>x!==media[0]).map(x=>x.html).join('')+'</section></div>';
+    }
+    if(stage==='Vocabulary'&&tasks.length>1&&!media.length){
+      return text.map(x=>x.html).join('')+grid(tasks,'vocabulary');
+    }
+    return null;
+  }
   const passage=x=>x.b.type==='text'&&/^[A-E]\s*·\s*[^\n]+\n/.test(String(x.b.content?.text||''));
   const reading=/reading/i.test(stage);
   const home=screen.sharedPedagogy?.experts&&active?.id==='tab-3';
@@ -435,6 +457,22 @@ function applyB2U41VisualPolish(){
 .b2-u41-polish .aud-reading-region{min-width:0;scrollbar-gutter:stable}
 .b2-u41-polish .aud-compact-grid{gap:12px}
 .b2-u41-polish .b2-step-instruction{margin:8px 0 14px;padding:10px 14px;border-left:4px solid #287c49;background:#e9f4ed;line-height:1.4}
+.b2-u41-polish .b2-short-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.b2-u41-polish .b2-short-grid .block[data-slot="passage"]{grid-column:1/-1}
+.b2-u41-polish .b2-short-grid .block{margin:0;padding:3px}
+.b2-u41-polish .b2-short-grid .activity-card{padding:12px}
+.b2-u41-polish .b2-short-grid .activity-prompt{margin-bottom:7px}
+.b2-u41-polish .b2-short-grid .interaction-row{margin-top:8px}
+.b2-u41-polish .b2-short-reflect,.b2-u41-polish .b2-short-recall:has(.block[data-slot="passage"]){grid-template-columns:1fr}
+.b2-u41-polish .b2-short-reflect textarea{width:100%;min-height:85px}
+.b2-u41-polish .b2-photo-task{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.b2-u41-polish .b2-photo-source{display:grid;align-content:center;min-height:220px}
+.b2-u41-polish .b2-photo-source .studio-asset img{width:100%;max-height:48vh}
+.b2-u41-polish .picture-reveal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.b2-u41-polish .picture-choice{min-width:0;padding:8px;border-radius:10px}
+.b2-u41-polish .picture-choice img{width:100%;height:clamp(80px,15vh,160px);object-fit:contain}
+.b2-u41-polish .picture-choice[aria-pressed="true"]{outline:3px solid #287c49;outline-offset:-3px;background:#e3f2e7}
+@media(max-width:800px){.b2-u41-polish .b2-short-grid,.b2-u41-polish .b2-photo-task{grid-template-columns:1fr}.b2-u41-polish .picture-reveal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .b2-u41-polish .b2-step-actions{display:flex;justify-content:flex-end;margin:8px 0}
 .b2-u41-polish .b2-focus-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
 .b2-u41-polish .b2-focus-panel{min-width:0;background:white;border:1px solid #cfe3d5;border-radius:14px;padding:12px;max-height:55vh;overflow:auto;scrollbar-gutter:stable}
