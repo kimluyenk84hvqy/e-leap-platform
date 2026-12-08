@@ -147,7 +147,7 @@ if(publishedCourseShell!==null){
   if(lesson){
     // Reopen the last locally saved Studio draft only for an ordinary Studio entry.
     // Explicit source, pilot and imported review flows always keep their own identity.
-    if(!openedServerDraftId&&!source&&!qs.get('pilot')&&!qs.get('fresh')&&!qs.get('importFoundation')&&!qs.get('localReview')){
+    if(!openedServerDraftId&&!requestedLessonShell&&!source&&!qs.get('pilot')&&!qs.get('fresh')&&!qs.get('importFoundation')&&!qs.get('localReview')){
       try{const last=localStorage.getItem(LAST_DRAFT_KEY);
         const raw=last&&localStorage.getItem('e-leap-studio-v1:'+last);
         const restored=raw?JSON.parse(raw):null;
@@ -179,12 +179,17 @@ if(publishedCourseShell!==null){
         }
       }catch(error){console.warn('Foundation import rejected:',error.message);}
     }
-    render();
-    if(!source&&!localReviewId)refreshServerDrafts();
-    if(requestedLessonShell&&!source&&!localReviewId)openLessonShellDestination(requestedLessonShell);
+    if(requestedLessonShell&&!source&&!localReviewId){
+      if(!await openLessonShellDestination(requestedLessonShell))lesson=null;
+    }else{
+      render();
+      if(!source&&!localReviewId)refreshServerDrafts();
+    }
+    if(lesson){
     getPdfAiCapability().then(value=>{pdfAiCapability=value;render();}).catch(()=>{pdfAiCapability={configured:false,reason:'AI connection unavailable'};render();});
     restoreDocumentMedia();
     if(lesson.resourceBank)rehydrateResourceBank(lesson.resourceBank).then(()=>render()).catch(()=>status('Local resource assets unavailable; re-import Resource ZIP.'));
+    }
   }
 }
 
@@ -230,17 +235,22 @@ async function openLessonShellDestination(shellId){
   const dest=destinationFromLessonShell(shellId,await loadWorkspaceIndex());
   courseDestination=dest;
   if(openedServerDraftId){
-   if(!sameDestination(lesson,dest))status('This saved draft belongs to '+(lesson.courseLabel||'another course')+' '+(lesson.lessonNumber||'')+', not '+dest.courseLabel+' '+dest.lessonNumber+'.');
-   render();return;
+   if(!sameDestination(lesson,dest))throw Error('This draft belongs to a different course lesson.');
+   render();return true;
   }
   const drafts=await saveService.listDrafts().catch(()=>[]);
+  serverDraftIndex=drafts;
   // The server copy is authoritative; a browser copy is only used when the server has none.
   const match=drafts.find(d=>d.id===lesson.id&&sameDestination(d,dest))||drafts.find(d=>sameDestination(d,dest));
-  if(!match&&sameDestination(lesson,dest)){render();return;}
-  if(match){location.replace('./?serverDraft='+encodeURIComponent(match.id)+'&lessonShell='+encodeURIComponent(shellId));return;}
-  startCourseDraft({id:dest.courseProfileId,chosen:dest.lesson,ask:dirty});
+  if(!match&&sameDestination(lesson,dest)){render();return true;}
+  if(match){location.replace('./?serverDraft='+encodeURIComponent(match.id)+'&lessonShell='+encodeURIComponent(shellId));return false;}
+  if(!startCourseDraft({id:dest.courseProfileId,chosen:dest.lesson,ask:dirty}))throw Error('Could not start the requested lesson.');
   status('New draft for '+dest.courseLabel+' · '+dest.lessonNumber+'. Save to keep it on the server.');
- }catch(error){status('Cannot open this Courses lesson in Studio: '+error.message);}
+  return true;
+ }catch(error){
+  root.innerHTML='<section class="studio-denied"><h1>Could not open Courses lesson</h1><p>'+esc(error.message)+'</p><a href="../index.html">Back to Courses</a></section>';
+  return false;
+ }
 }
 function startCourseDraft({id,chosen,skill,ask=true}){
   if(!canOpenStudio||source||qs.get('localReview')||qs.get('importFoundation')||lesson.resourceBank||lesson.screens?.some(s=>s.sourceReviewDraft)||!courseIsSelectable(id)||savingDraft||pendingSave||pdfAiBusy){status('Finish the current review or save before starting another lesson.');return false;}
