@@ -258,7 +258,7 @@
 .aud-reading-regions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;flex:1;min-height:0;min-width:0}
 .aud-reading-region{overflow:auto;overscroll-behavior:contain;min-width:0;min-height:0;padding:12px;border:1px solid #9eb6a4;border-radius:12px;background:#f7fbf8;scrollbar-gutter:stable}
 .lesson-canvas.auditorium-preview .aud-reading-source .studio-text-role.role-body{font-size:var(--aud-reading,29px);white-space:pre-wrap;line-height:1.55}
-.lesson-canvas.auditorium-preview .local-preview-item .local-preview-key{font-size:var(--aud-key,30px);color:#921522;font-weight:800}
+.lesson-canvas.auditorium-preview .local-preview-item .local-preview-key{font-size:var(--aud-key,30px);color:var(--aud-keyColor,#921522);font-weight:800}
 .lesson-canvas.auditorium-preview .local-preview-evidence,.lesson-canvas.auditorium-preview .local-preview-why{font-size:var(--aud-why,29px)}
 .lesson-canvas.auditorium-preview .local-preview-item input,.lesson-canvas.auditorium-preview .local-preview-item select,.lesson-canvas.auditorium-preview .local-preview-item textarea{font-size:var(--aud-body,30px);box-sizing:border-box}
 .lesson-canvas.auditorium-preview .local-preview-item button,.lesson-canvas.auditorium-preview .interaction-row button{font-size:var(--aud-control,21px)}
@@ -279,7 +279,7 @@
 .mapped-thank-you{background:#103f31;color:#fff}
 @media(max-width:800px){.mapped-functional-cover:has(img),.mapped-functional-review{grid-template-columns:1fr}}
 .local-answer-box{border:1px solid #a4bba9;border-radius:10px;min-width:0;overflow:hidden;background:#fff}
-.local-answer-box>.local-preview-key{border:0;border-top:1px solid #d7a8a8;border-radius:0;background:#fff7f4}
+.local-answer-box>.local-preview-key{border:0;border-top:1px solid #d7a8a8;border-inline-start:4px solid var(--aud-keyColor,#921522);border-radius:0;background:#fff7f4;color:var(--aud-keyColor,#921522);padding:.5em .7em;line-height:1.35;white-space:pre-wrap}
 .lesson-canvas.auditorium-preview:has(.aud-reading-regions) .canvas-body{align-items:stretch}
 .aud-reading-regions{width:100%;align-self:stretch;grid-template-rows:minmax(0,1fr)}
 @media(max-width:800px){.aud-reading-regions{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}}
