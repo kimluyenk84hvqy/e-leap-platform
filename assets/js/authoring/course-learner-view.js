@@ -18,7 +18,7 @@ function fieldValue(field){
   return field.querySelector('input[type=radio]:checked')?.value||'';
 }
 
-function activityForm(block,request,shellId,assignmentState){
+function activityForm(block,request,shellId,assignmentState,versionReceipt){
   const form=node('form');
   const heading=node('h3',block.prompt);heading.className='eleap-role-question';
   form.append(heading);
@@ -125,7 +125,7 @@ function activityForm(block,request,shellId,assignmentState){
     try{
       const result=await request('/api/research/submissions',{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({assignmentId:a.assignment_id,response,researchConsent:consent.checked===true,clientRequestId:pending.id})
+        body:JSON.stringify({assignmentId:a.assignment_id,response,researchConsent:consent.checked===true,clientRequestId:pending.id,...(versionReceipt?{lessonVersionReceipt:versionReceipt}:{})})
       });
       if(!result.submission?.submission_id)throw Error('Server did not confirm saving.');
       savedStatus.textContent='Submitted · Attempt '+result.submission.attempt_no;
@@ -154,7 +154,7 @@ function activityForm(block,request,shellId,assignmentState){
     try{
       const reply=await request('/api/authoring/publish-course',{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:'check',shellId,blockId:block.id,values})
+        body:JSON.stringify({action:'check',shellId,blockId:block.id,values,...(versionReceipt?{versionReceipt}:{})})
       });
       feedback.textContent='Score: '+scoreText(normalizeAssessment(reply.score));
     }catch(error){feedback.textContent=error.message;}
@@ -163,7 +163,9 @@ function activityForm(block,request,shellId,assignmentState){
   return form;
 }
 
-export function mountCourseLearner(root,lesson,request,shellId){
+/* version: {draftId,revision} of the publication opened; versionReceipt: server-signed proof of it,
+ * sent back with Check and Submit so results are tied to exactly this version. */
+export function mountCourseLearner(root,lesson,request,shellId,{version=null,versionReceipt=null}={}){
   let index=0,step='';
   const activityForms=new Map();
   const assignmentState=request('/api/research/assignments').then(r=>r.assignments||[]);
@@ -172,6 +174,7 @@ export function mountCourseLearner(root,lesson,request,shellId){
     const screen=lesson.screens[index];
     const canvas=node('article');
     canvas.className='lesson-canvas course-learner-canvas';
+    if(version?.revision)canvas.dataset.lessonRevision=String(version.revision);
     const back=node('a','Back to Courses');
     back.href='../index.html';
     const previous=node('button','Previous');
@@ -201,7 +204,7 @@ export function mountCourseLearner(root,lesson,request,shellId){
         canvas.append(image);
       }
       if(block.type==='activity'){
-        if(!activityForms.has(block.id))activityForms.set(block.id,activityForm(block,request,shellId,assignmentState));
+        if(!activityForms.has(block.id))activityForms.set(block.id,activityForm(block,request,shellId,assignmentState,versionReceipt));
         canvas.append(activityForms.get(block.id));
       }
     }

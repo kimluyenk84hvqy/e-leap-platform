@@ -9,7 +9,7 @@ export async function contentStorageEvidence(sql){
     WHERE conrelid=to_regclass('public.studio_course_publications_v1') AND contype='c'`;
   const slot=checks.find(c=>/shell_id/.test(c.def));
   const tables=await sql`SELECT table_name FROM information_schema.tables WHERE table_schema='public'
-    AND table_name IN ('studio_course_publications_v1','platform_shell_state','platform_resources_v1','platform_content_audit_v1')`;
+    AND table_name IN ('studio_course_publications_v1','studio_course_publication_versions_v1','platform_shell_state','platform_resources_v1','platform_content_audit_v1')`;
   const names=new Set(tables.map(t=>t.table_name));
   let overlayEntries=null;
   if(names.has('platform_shell_state')){const [row]=await sql`SELECT jsonb_array_length(shells)::int AS n FROM platform_shell_state WHERE scope='global'`;overlayEntries=row?.n??0;}

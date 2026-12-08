@@ -6,6 +6,7 @@ import {studioPermissions} from './studio-entitlement.js';
 import {courseImage, projectCourseLesson, checkCourseActivity} from './course-learner.js';
 import {resolveCourseSlot} from './course-slots.js';
 import {loadOverlay} from '../content/catalog.js';
+import {issueVersionReceipt,readVersionReceipt,recordPublicationVersion,lessonForVersion} from '../research/lesson-version.js';
 import {SLOT} from '../../assets/js/authoring/destination-catalog.js';
 import {COURSE_PROFILES} from '../../assets/js/authoring/course-profile-registry.js';
 
@@ -68,8 +69,17 @@ async function readPublication(req,res){
         FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
       return res.status(200).json({ok:true,publication:row||null});
     }
-    const [row]=await sql`SELECT lesson,published_by FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
+    // Staff may open any recorded version to compare it with research data.
+    if(staff.role!=='student'&&req.query?.revision){
+      const revision=Number(req.query.revision),draftId=String(req.query.draftId||'');
+      if(!Number.isSafeInteger(revision)||revision<1||!/^[a-zA-Z0-9_-]{4,120}$/.test(draftId))return res.status(400).json({ok:false,error:'draftId and revision are required.'});
+      const found=await lessonForVersion(sql,{shellId,draftId,revision});
+      if(!found)return res.status(404).json({ok:false,error:'This lesson version is not recorded.'});
+      return res.status(200).json({ok:true,lesson:found.lesson,version:{shellId,draftId,revision,current:found.current}});
+    }
+    const [row]=await sql`SELECT lesson,published_by,draft_id,draft_revision,published_at FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
     if(!row)return res.status(404).json({ok:false,error:'This course lesson has not been published.'});
+    const version={shellId,draftId:row.draft_id,revision:Number(row.draft_revision),publishedAt:row.published_at};
     if(req.query?.image){
       const id=req.query.image;
       if(!courseImage(row.lesson,id))return res.status(404).end();
@@ -85,7 +95,9 @@ async function readPublication(req,res){
       return res.end();
     }
     const lesson=staff.role==='student'?projectCourseLesson(row.lesson,shellId):row.lesson;
-    return res.status(200).json({ok:true,lesson});
+    // Receipt of the exact version this Student opened; Check and Submit send it back.
+    const versionReceipt=staff.role==='student'?issueVersionReceipt({userId:staff.user_id,shellId,draftId:version.draftId,revision:version.revision}):undefined;
+    return res.status(200).json({ok:true,lesson,version,versionReceipt});
   }catch{
     return res.status(503).json({ok:false,error:'Course publication storage is unavailable.'});
   }
@@ -94,7 +106,7 @@ async function readPublication(req,res){
 async function checkActivity(req,res){
   const student=await requireAuth(req,res,['student']);
   if(!student)return;
-  const {shellId,blockId,values}=req.body||{};
+  const {shellId,blockId,values,versionReceipt}=req.body||{};
   if(!SLOT.test(String(shellId||''))||typeof blockId!=='string'||blockId.length>120){
     return res.status(400).json({ok:false,error:'Invalid activity.'});
   }
@@ -103,10 +115,21 @@ async function checkActivity(req,res){
     const slot=await slotFor(sql,shellId);
     if(!slot)return res.status(400).json({ok:false,error:'Invalid activity.'});
     if(!await courseAccess(sql,student,slot.courseId))return res.status(403).json({ok:false,error:'Active '+slot.courseLabel+' membership is required.'});
-    const [row]=await sql`SELECT lesson FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
-    const score=row&&checkCourseActivity(row.lesson,blockId,values);
+    // Grade against the version the Student opened, not whatever is published now.
+    let lesson=null,revision=null;
+    if(versionReceipt!==undefined){
+      const read=readVersionReceipt(versionReceipt,{userId:student.user_id,shellId});
+      if(!read.ok)return res.status(409).json({ok:false,code:read.code,error:'Reload the lesson to continue.'});
+      const found=await lessonForVersion(sql,read.version);
+      if(!found)return res.status(409).json({ok:false,code:'LESSON_VERSION_CHANGED',error:'This lesson was updated. Reload it to continue.'});
+      lesson=found.lesson;revision=read.version.revision;
+    }else{
+      const [row]=await sql`SELECT lesson,draft_revision FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
+      lesson=row?.lesson||null;revision=row?Number(row.draft_revision):null;
+    }
+    const score=lesson&&checkCourseActivity(lesson,blockId,values);
     if(!score)return res.status(422).json({ok:false,error:'Activity or response is unavailable.'});
-    return res.status(200).json({ok:true,score});
+    return res.status(200).json({ok:true,score:{...score,lessonRevision:revision}});
   }catch{
     return res.status(503).json({ok:false,error:'Activity check is unavailable.'});
   }
@@ -142,7 +165,11 @@ export default async function publishCourse(req, res) {
     const result = await recordCoursePublication(sql, {
       ownerId: publisher.user_id, draftId, revision, shellId, slot
     });
-    if (result.ok) return res.status(200).json(result);
+    if (result.ok) {
+      // Keep every published version for research traceability (needs migration 20261209).
+      const versionRecorded = await recordPublicationVersion(sql, shellId).catch(() => false);
+      return res.status(200).json({...result, versionRecorded});
+    }
     if (result.code === 'QUALITY_GATE') {
       return res.status(422).json({...result, error: result.blockers.join(' · ')});
     }

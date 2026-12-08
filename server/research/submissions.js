@@ -2,6 +2,7 @@ import { getResearchDb } from '../_research-db.js';
 import { requireAuth,requireSameOrigin,teacherOwnsClass,studentInClass,ensureResearchStaffUser } from '../_auth.js';
 import { requireSubmissionSchema } from '../_submission-schema-contract.js';
 import { validateAssignedResponse } from '../_submission-payload-contract.js';
+import { readVersionReceipt,courseShellOfAssignment } from './lesson-version.js';
 
 const studentSelect=(assignmentId,userId)=>assignmentId
   ? `assignment:${assignmentId}:student:${userId}`
@@ -115,7 +116,27 @@ export default async function handler(req,res){
       }
       if(a[0].deadline&&a[0].late_policy==='closed'&&Date.now()>new Date(a[0].deadline).getTime())
         return res.status(403).json({ok:false,error:'Assignment deadline has passed'});
-      const meta={researchConsent:Boolean(researchConsent)};
+      // Studio-published Courses lessons: verify and keep the exact version the Student opened.
+      // Required when the activity belongs to the Studio publication (or a receipt is sent);
+      // legacy static lessons that share a slot-like resource id keep their old path.
+      let lessonVersion=null;
+      const courseShell=courseShellOfAssignment(a[0]);
+      if(courseShell){
+        const receipt=req.body?.lessonVersionReceipt;
+        let current=null;
+        try{
+          [current]=await sql`SELECT draft_id,draft_revision,
+            jsonb_path_exists(lesson,'$.screens[*].blocks[*] ? (@.id == $id)',jsonb_build_object('id',${String(a[0].activity_id||'')}::text)) AS has_activity
+            FROM studio_course_publications_v1 WHERE shell_id=${courseShell}`;
+        }catch(error){if(error?.code!=='42P01')throw error;}
+        if(receipt!==undefined||current?.has_activity){
+          const read=readVersionReceipt(receipt,{userId:user.user_id,shellId:courseShell});
+          if(!read.ok)return res.status(409).json({ok:false,code:read.code,error:'Reload the lesson, then submit again.'});
+          const currentAtSubmit=Boolean(current)&&current.draft_id===read.version.draftId&&Number(current.draft_revision)===read.version.revision;
+          lessonVersion={...read.version,currentAtSubmit,currentRevisionAtSubmit:current?Number(current.draft_revision):null};
+        }
+      }
+      const meta={researchConsent:Boolean(researchConsent),...(lessonVersion?{lessonVersion}:{})};
       let confirmed=null;
       for(let i=0;i<6;i++){
         const prev=await sql`SELECT COALESCE(MAX(attempt_no),0)::int AS n FROM submissions

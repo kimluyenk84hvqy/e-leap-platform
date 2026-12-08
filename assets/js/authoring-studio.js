@@ -111,7 +111,7 @@ if(publishedCourseShell!==null){
   try{
     const record=await saveService.request('/api/authoring/publish-course?shellId='+encodeURIComponent(publishedCourseShell));
     if(signedInRole==='student'&&record.lesson?.screens?.length){
-      mountCourseLearner(root,record.lesson,saveService.request.bind(saveService),publishedCourseShell);
+      mountCourseLearner(root,record.lesson,saveService.request.bind(saveService),publishedCourseShell,{version:record.version,versionReceipt:record.versionReceipt});
     }else{
     if(!verifiedUser||!record.lesson?.screens?.length)throw Error('Course lesson is unavailable.');
     lesson=record.lesson;

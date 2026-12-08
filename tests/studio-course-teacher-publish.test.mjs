@@ -57,6 +57,7 @@ async function load(){
     './studio-entitlement.js':{studioPermissions},
     './course-slots.js':{resolveCourseSlot},
     '../content/catalog.js':{loadOverlay:async()=>({shells:[]})},
+    '../research/lesson-version.js':{issueVersionReceipt:()=>'receipt',readVersionReceipt:()=>({ok:false,code:'LESSON_VERSION_INVALID'}),recordPublicationVersion:async()=>true,lessonForVersion:async()=>null},
     '../../assets/js/authoring/destination-catalog.js':{SLOT},
     '../../assets/js/authoring/course-profile-registry.js':{COURSE_PROFILES},
     './course-learner.js':{courseImage:()=>false,projectCourseLesson:x=>x,checkCourseActivity:()=>null}
