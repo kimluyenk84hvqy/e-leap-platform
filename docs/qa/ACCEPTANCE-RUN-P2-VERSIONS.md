@@ -25,28 +25,33 @@ Ghi bằng chứng: commit, URL, vai trò, kết quả, CSV đã giả danh. **K
    - host không phải Neon.
 
    Trước khi ghi, script in ra endpoint, database và role đang kết nối; Codex đối chiếu dòng này với bước 2.
-   Ca 9 đổi tên bảng lịch sử **bên trong một giao dịch luôn được hoàn tác** (ROLLBACK). Nếu script dừng giữa chừng hay mất kết nối, Postgres cũng tự hoàn tác, nên bảng không bao giờ bị kẹt ở tên tạm. Phiên khác chỉ phải chờ khóa tối đa 5 giây, không bao giờ thấy bảng biến mất.
+   Ca 9 đổi tên bảng lịch sử **bên trong một giao dịch luôn được hoàn tác** (ROLLBACK). Nếu script dừng giữa chừng hay mất kết nối, Postgres cũng tự hoàn tác, nên bảng không bao giờ bị kẹt ở tên tạm. Phiên khác không bao giờ thấy bảng biến mất. `lock_timeout = 5s` chỉ giới hạn thời gian **script chờ lấy khóa**. Khi script đã giữ khóa, các phiên khác đụng vào bảng này phải chờ đến lúc `ROLLBACK`; bình thường việc này chưa tới một giây.
    Script chỉ tạo dòng QA và tự xóa khi xong; thêm `--keep` nếu muốn giữ lại để soi.
-5. Kỳ vọng **16/16 PASS**:
+5. Kỳ vọng **21/21 PASS**: các mục 1–7, 8a, 8b, 9–20, đúng theo tên in ra của script.
 
 | # | Kiểm |
 |---|---|
 | 1 | Xuất bản R1: bản công bố và lịch sử cùng lưu, cùng nội dung |
-| 2 | Hai lần xuất bản sát nhau cùng revision: chỉ một dòng lịch sử |
+| 2 | Hai lần xuất bản **đồng thời** lần đầu cho R1 (ô bài QA thứ hai): **cả hai** đều thành công cho revision 1, và bảng lịch sử có **đúng một** dòng cho revision đó |
 | 3 | R2 xuất bản; R1 vẫn lấy được từ lịch sử |
-| 4 | Bản cũ hơn không ghi đè bản mới |
+| 4 | Bản cũ hơn không ghi đè bản mới (bản công bố vẫn là R2) |
 | 5 | A mở R1, Teacher xuất bản R2, A nộp q1: lưu đúng R1, ghi rõ không còn là bản đang xuất bản |
 | 6 | A nộp q3 (đã bỏ ở R2) bằng biên nhận R1: được nhận |
 | 7 | B nộp q3 bằng biên nhận R2: bị từ chối (`ACTIVITY_NOT_IN_VERSION`) |
-| 8 | Hoạt động Studio nộp không có biên nhận: bị từ chối. B nộp q1 trên R2, không đồng thuận: được nhận |
+| 8a | Hoạt động Studio nộp không có biên nhận: bị từ chối (`LESSON_VERSION_REQUIRED`) |
+| 8b | B nộp q1 trên R2, không đồng thuận: được nhận |
 | 9 | Bảng lịch sử tạm vắng (trong giao dịch hoàn tác) → xuất bản thất bại, **không** đổi bản công bố, tên bảng được khôi phục |
 | 10 | Bảng có lại → xuất bản R3 thành công |
-| 11 | CSV bài nộp chỉ có hai bài của A, đều R1 |
-| 12 | CSV sự kiện: sự kiện Live Class của A **sau** đồng thuận và hai sự kiện nộp bài của A. Không có sự kiện trước đồng thuận, không có gì của B |
-| 13 | A có một mã nghiên cứu duy nhất ở cả hai CSV |
-| 14 | CSV không chứa Student ID hay họ tên |
-| 15 | Teacher lớp khác bị từ chối xuất CSV lớp này |
+| 11 | JSON bài nộp: chỉ hai bài của A, đều R1 |
+| 12 | JSON sự kiện: sự kiện Live Class của A **sau** đồng thuận và hai sự kiện nộp bài của A. Không có sự kiện trước đồng thuận, không có gì của B |
+| 13 | JSON: A có một mã nghiên cứu duy nhất |
+| 14 | JSON không chứa Student ID hay họ tên |
+| 15 | Teacher lớp khác bị từ chối xuất CSV lớp này (403) |
 | 16 | Responses của Teacher thấy cả A và B |
+| 17 | **File CSV bài nộp** (`format=csv`): kiểu `text/csv`; header đủ cột, gồm `lesson_revision` và các cột phiên bản; đúng 2 dòng (chỉ A); `lesson_revision = 1`; `lesson_current_at_submit = false`; `lesson_current_revision_at_submit = 2` |
+| 18 | **File CSV sự kiện**: header đủ cột (`source`, `submission_id`, `lesson_revision`, `consent_since`…); chỉ có sự kiện Live Class sau đồng thuận và hai sự kiện nộp bài của A; **không** có sự kiện trước đồng thuận, **không** có gì của B |
+| 19 | Mã nghiên cứu trong hai file CSV là một, trùng với bản JSON. Mỗi dòng bài nộp ghép được với sự kiện nộp bài qua `submission_id` |
+| 20 | Hai file CSV không chứa Student ID, họ tên hay bất kỳ dữ liệu nào của B |
 
 6. Dán phần in ra của script vào báo cáo; phần này không chứa bí mật. Xong thì xóa nhánh thử.
 

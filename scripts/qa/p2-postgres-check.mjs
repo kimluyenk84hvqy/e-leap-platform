@@ -15,7 +15,9 @@
  * Before running: apply docs/migrations/20261209_course_publication_versions.sql on the branch.
  * Check 9 renames the history table INSIDE one transaction that is always rolled back
  * (also if the script stops or the connection drops), to prove a failed history write publishes
- * nothing. Other sessions never see the table missing: they wait on the lock (max 5 s).
+ * nothing. Other sessions never see the table missing. lock_timeout (5 s) only limits how long
+ * THIS script waits to obtain the lock; once it holds the lock, other sessions that touch the
+ * table wait until the ROLLBACK (normally well under a second).
  */
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
@@ -55,12 +57,28 @@ async function loadWith(path,overrides){
   await mod.link(wrap);await mod.evaluate();return mod.namespace.default;
 }
 const call=async(handler,{actor,method='GET',query={},body})=>{
-  const out={code:200,body:null,status(n){this.code=n;return this},json(b){this.body=JSON.parse(JSON.stringify(b));return this},send(b){this.body=b;return this},setHeader(){return this},write(){},end(){return this}};
+  const out={code:200,body:null,headers:{},status(n){this.code=n;return this},json(b){this.body=JSON.parse(JSON.stringify(b));return this},send(b){this.body=b;return this},setHeader(k,v){this.headers[k.toLowerCase()]=v;return this},write(){},end(){return this}};
   await handler({actor,method,query,body,headers:{}},out);return out;
 };
 
+/* Minimal RFC 4180 reader for the export's CSV (every field quoted, "" escapes). */
+function parseCsv(text){
+  const rows=[];let row=[],field='',quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(quoted){if(c==='"'&&text[i+1]==='"'){field+='"';i++;}else if(c==='"')quoted=false;else field+=c;}
+    else if(c==='"')quoted=true;
+    else if(c===','){row.push(field);field='';}
+    else if(c==='\n'){row.push(field);rows.push(row);row=[];field='';}
+    else if(c!=='\r')field+=c;
+  }
+  if(field||row.length){row.push(field);rows.push(row);}
+  const [header=[],...body]=rows;
+  return {header,records:body.map(r=>Object.fromEntries(header.map((h,i)=>[h,r[i]])))};
+}
+
 const run=Math.random().toString(36).slice(2,8);
-const SHELL=`qap2${run}-u01-l01`,DRAFT=`qa-p2-${run}`;
+const SHELL=`qap2${run}-u01-l01`,SHELL2=`qap2${run}-u01-l02`,DRAFT=`qa-p2-${run}`;
 const ids={teacherAuth:randomUUID(),otherTeacherAuth:randomUUID(),studentA:randomUUID(),studentB:randomUUID()};
 const lesson=(answer,withQ3)=>({id:DRAFT,title:'QA P2 '+run,status:'draft',screens:[{id:'s1',title:'Q',blocks:[
   {id:'q1',type:'mcq',activity:{prompt:'Q1',options:[{id:'A',label:'a'},{id:'B',label:'b'}],answerKey:[answer]}},
@@ -86,7 +104,7 @@ async function seed(){
   }
 }
 const setDraft=(rev,l)=>sql`UPDATE studio_lesson_drafts_v1 SET lesson=${JSON.stringify(l)}::jsonb,revision=${rev},updated_at=NOW() WHERE lesson_id=${DRAFT}`;
-const publish=rev=>recordCoursePublication(sql,{ownerId:ids.teacherAuth,draftId:DRAFT,revision:rev,shellId:SHELL,slot:{}},{gate:()=>[]});
+const publish=(rev,shellId=SHELL)=>recordCoursePublication(sql,{ownerId:ids.teacherAuth,draftId:DRAFT,revision:rev,shellId,slot:{}},{gate:()=>[]});
 
 async function cleanup(){
   await sql`DELETE FROM events WHERE class_id=${rows.classId}`;
@@ -96,8 +114,8 @@ async function cleanup(){
   await sql`DELETE FROM assignments WHERE class_id=${rows.classId}`;
   await sql`DELETE FROM auth_class_members WHERE class_id=${String(rows.classId)}`;
   await sql`DELETE FROM classes WHERE class_id=${rows.classId}`;
-  await sql`DELETE FROM studio_course_publication_versions_v1 WHERE shell_id=${SHELL}`;
-  await sql`DELETE FROM studio_course_publications_v1 WHERE shell_id=${SHELL}`;
+  await sql`DELETE FROM studio_course_publication_versions_v1 WHERE shell_id IN (${SHELL},${SHELL2})`;
+  await sql`DELETE FROM studio_course_publications_v1 WHERE shell_id IN (${SHELL},${SHELL2})`;
   await sql`DELETE FROM studio_lesson_drafts_v1 WHERE lesson_id=${DRAFT}`;
   await sql`DELETE FROM auth_users WHERE user_id IN (${ids.teacherAuth},${ids.otherTeacherAuth},${ids.studentA},${ids.studentB})`;
   await sql`DELETE FROM users WHERE external_auth_id IN (${ids.teacherAuth},${ids.studentA},${ids.studentB},${ids.otherTeacherAuth})`;
@@ -118,9 +136,12 @@ try{
   let p=await publish(1);
   const [h1]=await sql`SELECT count(*)::int AS n, bool_and(lesson=${JSON.stringify(R1)}::jsonb) AS same FROM studio_course_publication_versions_v1 WHERE shell_id=${SHELL}`;
   check('1 publish R1 stores publication + history (same content)',p.ok&&p.versionRecorded&&h1.n===1&&h1.same,JSON.stringify({ok:p.ok,history:h1.n}));
-  const [both]=await Promise.all([publish(1),publish(1)]);
-  const [h1b]=await sql`SELECT count(*)::int AS n FROM studio_course_publication_versions_v1 WHERE shell_id=${SHELL}`;
-  check('2 two close publishes of the same revision: one history row',both.ok&&h1b.n===1);
+  // Race on a lesson that is not published yet: both calls must succeed, one history row.
+  const both=await Promise.all([publish(1,SHELL2),publish(1,SHELL2)]);
+  const [h1b]=await sql`SELECT count(*)::int AS n FROM studio_course_publication_versions_v1 WHERE shell_id=${SHELL2} AND draft_id=${DRAFT} AND draft_revision=1`;
+  check('2 two concurrent first publishes of R1: BOTH succeed for revision 1, exactly one history row',
+    both.length===2&&both.every(x=>x.ok===true&&x.revision===1&&x.versionRecorded===true)&&h1b.n===1,
+    JSON.stringify({results:both.map(x=>({ok:x.ok,revision:x.revision,idempotent:x.idempotent===true})),historyRows:h1b.n}));
 
   // 3. Student A opens R1; Teacher publishes R2 (q3 removed, q1 answer changed).
   const receiptA=issueVersionReceipt({userId:ids.studentA,shellId:SHELL,draftId:DRAFT,revision:1});
@@ -191,6 +212,33 @@ try{
   check('15 a teacher of another class cannot export this class',denied.code===403);
   const responses=await call(submissions,{actor:teacher,query:{assignmentId:rows.assignment_q1}});
   check('16 Teacher Responses shows both A and B for q1',responses.code===200&&responses.body.submissions.length===2);
+
+  // 17-20. The downloaded files themselves (format=csv), not only the JSON view.
+  const sc=await call(exporter,{actor:teacher,query:{kind:'submissions',classId:String(rows.classId),format:'csv'}});
+  const ec=await call(exporter,{actor:teacher,query:{kind:'events',classId:String(rows.classId),format:'csv'}});
+  const subCsv=parseCsv(String(sc.body||'')),evCsv=parseCsv(String(ec.body||''));
+  const SUB_COLS=['research_participant_id','submission_id','assignment_id','attempt_no','submitted_at','score','max_score','activity_id','class_id',
+    'lesson_shell_id','lesson_draft_id','lesson_revision','lesson_opened_at','lesson_current_at_submit','lesson_current_revision_at_submit'];
+  const EV_COLS=['research_participant_id','source','session_id','class_id','lesson_id','activity_id','event_type','occurred_at','submission_id','lesson_revision','consent_since'];
+  check('17 submissions CSV: text/csv, header complete, 2 rows (A only), lesson_revision 1, not current at submit',
+    String(sc.headers['content-type']).startsWith('text/csv')&&SUB_COLS.every(c=>subCsv.header.includes(c))&&subCsv.records.length===2&&
+    subCsv.records.every(r=>r.lesson_revision==='1'&&r.lesson_current_at_submit==='false'&&r.lesson_current_revision_at_submit==='2'&&r.lesson_shell_id===SHELL&&r.lesson_draft_id===DRAFT),
+    JSON.stringify({rows:subCsv.records.length,revisions:subCsv.records.map(r=>r.lesson_revision),missing:SUB_COLS.filter(c=>!subCsv.header.includes(c))}));
+  const evTypes=evCsv.records.map(r=>r.event_type).sort();
+  check('18 events CSV: header complete; A\'s Live Class event after consent + 2 submission events; no pre-consent event, nothing from B',
+    String(ec.headers['content-type']).startsWith('text/csv')&&EV_COLS.every(c=>evCsv.header.includes(c))&&
+    JSON.stringify(evTypes)===JSON.stringify(['assignment.submitted','assignment.submitted','qa.after-consent'])&&
+    !evTypes.includes('qa.before-consent')&&!evTypes.includes('qa.no-consent')&&
+    evCsv.records.filter(r=>r.source==='submission').every(r=>r.lesson_revision==='1'),
+    JSON.stringify({types:evTypes,missing:EV_COLS.filter(c=>!evCsv.header.includes(c))}));
+  const jsonId=[...idsSeen][0],csvIds=new Set([...subCsv.records,...evCsv.records].map(r=>r.research_participant_id));
+  const subIdsInEvents=subCsv.records.every(r=>evCsv.records.some(e=>e.source==='submission'&&e.submission_id===r.submission_id&&e.research_participant_id===r.research_participant_id));
+  check('19 one research ID across both CSV files, equal to the JSON export; each submission joins its event by submission_id',
+    csvIds.size===1&&[...csvIds][0]===jsonId&&subIdsInEvents,JSON.stringify({ids:csvIds.size,sameAsJson:[...csvIds][0]===jsonId,joined:subIdsInEvents}));
+  const csvText=String(sc.body)+String(ec.body);
+  check('20 CSV files contain no Student ID, name or B\'s data',
+    !csvText.includes(rows.codeA)&&!csvText.includes(rows.codeB)&&!csvText.includes('QA P2 A')&&!csvText.includes('QA P2 B')&&
+    ![...subCsv.records,...evCsv.records].some(r=>r.submission_id&&!subCsv.records.some(s=>s.submission_id===r.submission_id)));
 }catch(error){
   check('script error',false,error?.code||error?.message);
 }finally{
