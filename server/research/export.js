@@ -11,12 +11,12 @@ function pseudonym(code){const key=process.env.RESEARCH_PSEUDONYM_KEY||process.e
  * are linked to that account through users.external_auth_id; older rows fall back to the
  * code they stored.
  *
- * Consent (current rule, for the research team to confirm):
- *  - submissions: only submissions whose own researchConsent is true;
+ * Consent (interim default until a per-study consent record exists):
+ *  - submissions: only submissions whose own researchConsent is true (per submission);
  *  - events from Courses Submit (source=submission): only events of a consented submission;
- *  - live-session events (source=live-session): all events of a Student in a class where that
- *    Student has at least one consented submission, INCLUDING events that happened before the
- *    first consent. Column occurred_before_first_consent marks them so the scope can be chosen.
+ *  - live-session events (source=live-session): only events that happened AT OR AFTER the
+ *    Student's first consented submission in that same class (scope = class). Events before
+ *    that moment are never exported. An unticked later submission only excludes that submission.
  *
  * Lesson version: submissions of Studio-published Courses lessons carry the exact version the
  * Student opened (lesson_shell_id, lesson_draft_id, lesson_revision, lesson_opened_at) and
@@ -51,7 +51,7 @@ export async function eventRows(sql,{all,ids}){
   const live=await sql`SELECT COALESCE(au.student_id,p.participant_code) AS research_code,'live-session' AS source,
       e.session_id,e.class_id,e.lesson_id,e.activity_id,e.event_type,e.is_correct,e.score,e.occurred_at,
       NULL::uuid AS submission_id,NULL::int AS lesson_revision,
-      c.first_consent_at,(e.occurred_at<c.first_consent_at) AS occurred_before_first_consent
+      c.first_consent_at AS consent_since
     FROM events e JOIN participants p ON p.participant_id=e.participant_id
     LEFT JOIN users u ON u.user_id=p.student_user_id
     LEFT JOIN auth_users au ON au.user_id::text=u.external_auth_id
@@ -59,11 +59,12 @@ export async function eventRows(sql,{all,ids}){
       WHERE a.class_id=e.class_id AND (s.student_user_id=au.user_id OR s.student_user_id=p.student_user_id)
         AND COALESCE((s.metadata->>'researchConsent')::boolean,false)=true) c ON c.first_consent_at IS NOT NULL
     WHERE (${all} OR e.class_id::text=ANY(${ids}::text[]))
+      AND e.occurred_at>=c.first_consent_at
     ORDER BY e.occurred_at LIMIT 5000`;
   const submitted=await sql`SELECT COALESCE(au.student_id,s.student_code) AS research_code,'submission' AS source,
       NULL::uuid AS session_id,e.class_id,e.lesson_id,e.activity_id,e.event_type,NULL::boolean AS is_correct,s.score,e.occurred_at,
       s.submission_id,(s.metadata->'lessonVersion'->>'revision')::int AS lesson_revision,
-      NULL::timestamptz AS first_consent_at,false AS occurred_before_first_consent
+      s.submitted_at AS consent_since
     FROM events e JOIN submissions s ON s.submission_id::text=e.answer->>'submissionId'
     LEFT JOIN auth_users au ON au.user_id=s.student_user_id
     WHERE e.event_type='assignment.submitted' AND e.participant_id IS NULL

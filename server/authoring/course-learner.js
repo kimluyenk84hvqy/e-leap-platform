@@ -10,7 +10,8 @@ export function courseImage(lesson, id) {
     visible(block) && block.type==='image' && block.content?.assetId===id));
 }
 
-export function projectCourseLesson(lesson, shellId) {
+/* version: {draftId,revision} — image URLs name it so the Student keeps this version's pictures. */
+export function projectCourseLesson(lesson, shellId, version = null) {
   return {
     title:text(lesson.title), lessonNumber:text(lesson.lessonNumber),
     screens:lesson.screens.map(screen=>({
@@ -20,7 +21,7 @@ export function projectCourseLesson(lesson, shellId) {
         const step=text(block.comboStep);
         if(block.type==='text')return [{type:'text',step,text:text(block.content?.text)}];
         if(block.type==='image' && imageId(block.content?.assetId)){
-          const query=new URLSearchParams({shellId,image:block.content.assetId});
+          const query=new URLSearchParams({shellId,image:block.content.assetId,...(version?{draftId:version.draftId,revision:String(version.revision)}:{})});
           return [{type:'image',step,src:'/api/authoring/publish-course?'+query,alt:text(block.content.alt)}];
         }
         if(!interactiveSupported(block))return [];

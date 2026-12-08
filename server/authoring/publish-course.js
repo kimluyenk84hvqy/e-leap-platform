@@ -6,7 +6,7 @@ import {studioPermissions} from './studio-entitlement.js';
 import {courseImage, projectCourseLesson, checkCourseActivity} from './course-learner.js';
 import {resolveCourseSlot} from './course-slots.js';
 import {loadOverlay} from '../content/catalog.js';
-import {issueVersionReceipt,readVersionReceipt,recordPublicationVersion,lessonForVersion} from '../research/lesson-version.js';
+import {issueVersionReceipt,readVersionReceipt,lessonForVersion} from '../research/lesson-version.js';
 import {SLOT} from '../../assets/js/authoring/destination-catalog.js';
 import {COURSE_PROFILES} from '../../assets/js/authoring/course-profile-registry.js';
 
@@ -69,6 +69,33 @@ async function readPublication(req,res){
         FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
       return res.status(200).json({ok:true,publication:row||null});
     }
+    // Images: served from the version named in the URL (the one the Student opened),
+    // so replacing or removing a picture in a newer version never breaks an older one.
+    if(req.query?.image){
+      const id=String(req.query.image);
+      let source=null;
+      if(req.query?.revision){
+        const revision=Number(req.query.revision),draftId=String(req.query.draftId||'');
+        if(!Number.isSafeInteger(revision)||revision<1||!/^[a-zA-Z0-9_-]{4,120}$/.test(draftId))return res.status(404).end();
+        source=await lessonForVersion(sql,{shellId,draftId,revision});
+      }else{
+        const [cur]=await sql`SELECT lesson,published_by FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
+        source=cur?{lesson:cur.lesson,publishedBy:cur.published_by}:null;
+      }
+      if(!source||!courseImage(source.lesson,id))return res.status(404).end();
+      // An image the teacher later archived in the media library stays readable for the version that used it.
+      const [asset]=await sql`SELECT blob_path,content_type FROM studio_media_v1
+        WHERE asset_id::text=${id} AND owner_id=${source.publishedBy} AND status IN ('active','archived')`;
+      if(!asset||!['image/jpeg','image/png','image/webp'].includes(asset.content_type))return res.status(404).end();
+      const {get}=await import('@vercel/blob');
+      const file=await get(asset.blob_path,{access:'private'});
+      if(!file?.stream)return res.status(404).end();
+      res.setHeader('Content-Type',asset.content_type);
+      res.setHeader('X-Content-Type-Options','nosniff');
+      res.setHeader('Cache-Control','private, max-age=3600');
+      for await(const chunk of file.stream)res.write(Buffer.from(chunk));
+      return res.end();
+    }
     // Staff may open any recorded version to compare it with research data.
     if(staff.role!=='student'&&req.query?.revision){
       const revision=Number(req.query.revision),draftId=String(req.query.draftId||'');
@@ -80,21 +107,7 @@ async function readPublication(req,res){
     const [row]=await sql`SELECT lesson,published_by,draft_id,draft_revision,published_at FROM studio_course_publications_v1 WHERE shell_id=${shellId}`;
     if(!row)return res.status(404).json({ok:false,error:'This course lesson has not been published.'});
     const version={shellId,draftId:row.draft_id,revision:Number(row.draft_revision),publishedAt:row.published_at};
-    if(req.query?.image){
-      const id=req.query.image;
-      if(!courseImage(row.lesson,id))return res.status(404).end();
-      const [asset]=await sql`SELECT blob_path,content_type FROM studio_media_v1
-        WHERE asset_id::text=${id} AND owner_id=${row.published_by} AND status='active'`;
-      if(!asset||!['image/jpeg','image/png','image/webp'].includes(asset.content_type))return res.status(404).end();
-      const {get}=await import('@vercel/blob');
-      const file=await get(asset.blob_path,{access:'private'});
-      if(!file?.stream)return res.status(404).end();
-      res.setHeader('Content-Type',asset.content_type);
-      res.setHeader('X-Content-Type-Options','nosniff');
-      for await(const chunk of file.stream)res.write(Buffer.from(chunk));
-      return res.end();
-    }
-    const lesson=staff.role==='student'?projectCourseLesson(row.lesson,shellId):row.lesson;
+    const lesson=staff.role==='student'?projectCourseLesson(row.lesson,shellId,version):row.lesson;
     // Receipt of the exact version this Student opened; Check and Submit send it back.
     const versionReceipt=staff.role==='student'?issueVersionReceipt({userId:staff.user_id,shellId,draftId:version.draftId,revision:version.revision}):undefined;
     return res.status(200).json({ok:true,lesson,version,versionReceipt});
@@ -165,17 +178,18 @@ export default async function publishCourse(req, res) {
     const result = await recordCoursePublication(sql, {
       ownerId: publisher.user_id, draftId, revision, shellId, slot
     });
-    if (result.ok) {
-      // Keep every published version for research traceability (needs migration 20261209).
-      const versionRecorded = await recordPublicationVersion(sql, shellId).catch(() => false);
-      return res.status(200).json({...result, versionRecorded});
-    }
+    if (result.ok) return res.status(200).json(result);
     if (result.code === 'QUALITY_GATE') {
       return res.status(422).json({...result, error: result.blockers.join(' · ')});
     }
     return res.status(409).json({...result, error: 'The draft revision or course slot changed. Reopen the saved draft.'});
   } catch (error) {
     // 23514 = CHECK violation: the table still only accepts the original two slots.
+    // 42P01 = the version-history table is missing (migration 20261209 not applied): nothing was published.
+    if (error?.code === '42P01' || error?.code === 'HISTORY_NOT_SAVED') {
+      return res.status(503).json({ok: false, code: 'HISTORY_UNAVAILABLE',
+        error: 'Publication needs the lesson version history (migration 20261209). Nothing was published.'});
+    }
     if (error?.code === '23514') {
       return res.status(503).json({ok: false, code: 'MIGRATION_PENDING',
         error: 'Course publication storage has not been upgraded for this lesson slot yet.'});

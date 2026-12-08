@@ -1,9 +1,9 @@
 -- E-LEAP research traceability: keep every published version of a Courses lesson.
 -- Preview database only (Neon host ep-square-term-b35ucjfc). Apply AFTER patch P1 is verified.
 -- Additive: one new table + a backfill copy of the current publications. Nothing is changed or deleted.
--- Without this table the platform still works, but a Student who opened an older revision
--- cannot be graded by Check after a republish (they get "Reload the lesson"); Submit still
--- records the verified version from the signed receipt.
+-- REQUIRED before deploying patch P2: publishing writes the publication and this history row in
+-- one statement. Without the table every publish is refused (503 HISTORY_UNAVAILABLE) and nothing
+-- is published; Students also cannot Submit a version that is no longer on record.
 -- Rollback: DROP TABLE studio_course_publication_versions_v1 (loses the version history).
 BEGIN;
 

@@ -16,7 +16,7 @@ function harness(){
   resource_id:'u6-reading',activity_id:'jigsaw-answer-1',status:'active',title:'U6 Jigsaw',
   attempt_limit:3,deadline:null,late_policy:'allow-late'};
  const submissions=[];
- const publication={shellId:'objective-first-b2-u04-l01',current:null,blocks:[]};
+ const publication={shellId:'objective-first-b2-u04-l01',current:null,blocks:[],lessons:{},history:[]};
  const jigsawState={enabled:false,account:'A',verified:true,passage:'I saw a science laboratory on my first day at school.',photoLabels:['Mavis Carver','Anita Green','Neil Johnson']};
  let next=0;
  const sql=async(parts,...args)=>{
@@ -45,7 +45,9 @@ function harness(){
    submissions.push(row);return [row];
   }
   if(q.includes('INSERT INTO events('))return [];
-  if(q.includes('FROM studio_course_publications_v1 WHERE shell_id='))return publication.current&&args[1]===publication.shellId?[{draft_id:publication.current.draftId,draft_revision:publication.current.revision,has_activity:publication.blocks.includes(args[0])}]:[];
+  if(q.startsWith('SELECT draft_id,draft_revision, jsonb_path_exists'))return publication.current&&args[1]===publication.shellId?[{draft_id:publication.current.draftId,draft_revision:publication.current.revision,has_activity:publication.blocks.includes(args[0])}]:[];
+  if(q.startsWith('SELECT draft_id,draft_revision,lesson,published_by FROM studio_course_publications_v1'))return publication.current?[{draft_id:publication.current.draftId,draft_revision:publication.current.revision,lesson:publication.lessons[publication.current.revision],published_by:'teacher-uuid'}]:[];
+  if(q.startsWith('SELECT lesson,published_by FROM studio_course_publication_versions_v1'))return publication.history.includes(args[2])&&publication.lessons[args[2]]?[{lesson:publication.lessons[args[2]],published_by:'teacher-uuid'}]:[];
   if(q.includes('FROM submissions s JOIN assignments a')&&q.includes('WHERE s.assignment_id=')){
    return submissions.filter(x=>x.assignment_id===args[0]&&
      (!q.includes('s.student_user_id=')||x.student_user_id===args[1]))
@@ -167,35 +169,42 @@ test('U6 server requires role assignment, reviewed media and nonempty Evidence &
  assert.equal(h.submissions.length,1);
 });
 
-test('Courses lesson version: Submit must prove the version opened; a newer publication does not rewrite it',async()=>{
+test('Courses lesson version: Submit must prove a retrievable version that contains the assigned activity',async()=>{
  process.env.RESEARCH_PSEUDONYM_KEY='test-key';
  const {issueVersionReceipt}=lessonVersionModule;
+ const lessonWith=ids=>({screens:[{blocks:ids.map(id=>({id,type:'mcq',activity:{prompt:'Q',options:[{id:'A',label:'a'},{id:'B',label:'b'}],answerKey:['A']}}))}]});
  const h=harness();
  Object.assign(h.assignment,{resource_id:'objective-first-b2-u04-l01',activity_id:'blk-reading-1',title:'U4.1'});
- h.publication.blocks=['blk-reading-1'];h.publication.current={draftId:'draft-b2-u41',revision:3};
+ // R3 has the activity; R4 (published while the Student works) removed it.
+ h.publication.lessons={3:lessonWith(['blk-reading-1','blk-2']),4:lessonWith(['blk-2'])};
+ h.publication.history=[3,4];h.publication.blocks=['blk-reading-1'];h.publication.current={draftId:'draft-b2-u41',revision:3};
  const handler=await loadHandler(h);
  const response={resourceId:'objective-first-b2-u04-l01',activityId:'blk-reading-1',value:{'0':'1'}};
  const base={assignmentId:h.assignment.assignment_id,response,researchConsent:true};
- // Opened revision 3, then the teacher publishes revision 4 before the Student submits.
- const opened=issueVersionReceipt({userId:h.student.user_id,shellId:'objective-first-b2-u04-l01',draftId:'draft-b2-u41',revision:3,openedAt:new Date()});
- let out=await call(handler,{actor:h.student,method:'POST',body:{...base,clientRequestId:'20000000-0000-4000-8000-000000000001'}});
+ const receipt=r=>issueVersionReceipt({userId:h.student.user_id,shellId:'objective-first-b2-u04-l01',draftId:'draft-b2-u41',revision:r});
+ const opened=receipt(3);
+ let n=0;const post=body=>call(handler,{actor:h.student,method:'POST',body:{...base,clientRequestId:'20000000-0000-4000-8000-00000000000'+(++n),...body}});
+ let out=await post({});
  assert.deepEqual([out.code,out.body.code],[409,'LESSON_VERSION_REQUIRED'],'Studio activity needs the receipt');
- out=await call(handler,{actor:h.student,method:'POST',body:{...base,clientRequestId:'20000000-0000-4000-8000-000000000002',lessonVersionReceipt:opened.replace(/.$/,c=>c==='A'?'B':'A')}});
+ out=await post({lessonVersionReceipt:opened.replace(/.$/,c=>c==='A'?'B':'A')});
  assert.deepEqual([out.code,out.body.code],[409,'LESSON_VERSION_INVALID'],'tampered receipt');
- const other=issueVersionReceipt({userId:'someone-else',shellId:'objective-first-b2-u04-l01',draftId:'draft-b2-u41',revision:3});
- out=await call(handler,{actor:h.student,method:'POST',body:{...base,clientRequestId:'20000000-0000-4000-8000-000000000003',lessonVersionReceipt:other}});
+ out=await post({lessonVersionReceipt:issueVersionReceipt({userId:'someone-else',shellId:'objective-first-b2-u04-l01',draftId:'draft-b2-u41',revision:3})});
  assert.deepEqual([out.code,out.body.code],[409,'LESSON_VERSION_MISMATCH'],'another student\'s receipt');
+ out=await post({lessonVersionReceipt:receipt(9)});
+ assert.deepEqual([out.code,out.body.code],[409,'LESSON_VERSION_UNAVAILABLE'],'version not on record');
+ out=await post({lessonVersionReceipt:receipt(4)});
+ assert.deepEqual([out.code,out.body.code],[409,'ACTIVITY_NOT_IN_VERSION'],'assigned activity missing from that version');
+ // Teacher publishes R4 before the Student (who opened R3) submits.
  h.publication.current={draftId:'draft-b2-u41',revision:4};
- out=await call(handler,{actor:h.student,method:'POST',body:{...base,clientRequestId:'20000000-0000-4000-8000-000000000004',lessonVersionReceipt:opened}});
+ out=await post({lessonVersionReceipt:opened});
  assert.equal(out.code,201);
  const v=out.body.submission.metadata.lessonVersion;
  assert.deepEqual([v.shellId,v.draftId,v.revision,v.currentAtSubmit,v.currentRevisionAtSubmit],['objective-first-b2-u04-l01','draft-b2-u41',3,false,4]);
  assert.equal(out.body.submission.metadata.researchConsent,true);
- // Teacher Responses shows the submission with its version.
  const teacher=await call(handler,{actor:h.teacher,assignmentId:h.assignment.assignment_id});
  assert.equal(teacher.body.submissions[0].metadata.lessonVersion.revision,3);
  // A static lesson sharing the slot id (no Studio activity, no receipt) keeps the legacy path.
  h.publication.blocks=[];
- out=await call(handler,{actor:h.student,method:'POST',body:{...base,clientRequestId:'20000000-0000-4000-8000-000000000005'}});
+ out=await post({});
  assert.equal(out.code,201);assert.equal('lessonVersion' in out.body.submission.metadata,false);
 });

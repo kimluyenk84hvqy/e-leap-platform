@@ -17,9 +17,9 @@ async function load(){
     const q=parts.join('?').replace(/\s+/g,' ');queries.push({q,params});
     if(q.startsWith('SELECT class_id::text AS id FROM classes'))return [{id:'c1'}];
     if(q.includes("'live-session' AS source"))return [
-      {research_code:'qa2026a',source:'live-session',session_id:'se',class_id:'c1',lesson_id:'l',activity_id:'x',event_type:'attempt.checked',is_correct:true,score:1,occurred_at:'2026-12-09T01:00:00Z',submission_id:null,lesson_revision:null,first_consent_at:'2026-12-09T02:00:00Z',occurred_before_first_consent:true}];
+      {research_code:'qa2026a',source:'live-session',session_id:'se',class_id:'c1',lesson_id:'l',activity_id:'x',event_type:'attempt.checked',is_correct:true,score:1,occurred_at:'2026-12-09T01:00:00Z',submission_id:null,lesson_revision:null,consent_since:'2026-12-09T01:00:00Z'}];
     if(q.includes("'submission' AS source"))return [
-      {research_code:'QA2026A',source:'submission',session_id:null,class_id:'c1',lesson_id:'objective-first-b2-u04-l01',activity_id:'x',event_type:'assignment.submitted',is_correct:null,score:null,occurred_at:'2026-12-09T02:00:00Z',submission_id:'s1',lesson_revision:3,first_consent_at:null,occurred_before_first_consent:false}];
+      {research_code:'QA2026A',source:'submission',session_id:null,class_id:'c1',lesson_id:'objective-first-b2-u04-l01',activity_id:'x',event_type:'assignment.submitted',is_correct:null,score:null,occurred_at:'2026-12-09T02:00:00Z',submission_id:'s1',lesson_revision:3,consent_since:'2026-12-09T02:00:00Z'}];
     if(q.includes('AS research_code')&&q.includes('FROM submissions s JOIN assignments a'))return [
       {research_code:'QA2026A',submission_id:'s1',assignment_id:'a1',attempt_no:1,status:'submitted',score:8,max_score:10,rubric_scores:null,title:'U4.1',resource_id:'objective-first-b2-u04-l01',activity_id:'x',rubric_id:null,class_id:'c1',
        lesson_shell_id:'objective-first-b2-u04-l01',lesson_draft_id:'draft-b2-u41',lesson_revision:3,lesson_opened_at:'2026-12-09T01:55:00Z',lesson_current_at_submit:false,lesson_current_revision_at_submit:4}];
@@ -65,7 +65,7 @@ test('one Student = one research ID in the submissions CSV and both kinds of eve
   const ev=res();await handler({method:'GET',actor:{role:'teacher',user_id:'t'},query:{classId:'c1',kind:'events'}},ev);
   const ids=new Set([...sub.body.rows,...ev.body.rows].map(r=>r.research_participant_id));
   assert.equal(ids.size,1,'same pseudonym whatever the letter case of the stored code');
-  assert.equal(JSON.stringify(ev.body.rows.map(r=>[r.source,r.occurred_before_first_consent])),JSON.stringify([['live-session',true],['submission',false]]));
+  assert.equal(JSON.stringify(ev.body.rows.map(r=>r.source)),JSON.stringify(['live-session','submission']));
 });
 
 test('identity and consent SQL: Student ID from the signed-in account; live events linked through users.external_auth_id',async()=>{
@@ -74,7 +74,8 @@ test('identity and consent SQL: Student ID from the signed-in account; live even
   const live=queries.find(x=>x.q.includes("'live-session' AS source")).q;
   assert.ok(live.includes('LEFT JOIN auth_users au ON au.user_id::text=u.external_auth_id'));
   assert.ok(live.includes('s.student_user_id=au.user_id OR s.student_user_id=p.student_user_id'),'consent found for authenticated Students');
-  assert.ok(live.includes('(e.occurred_at<c.first_consent_at) AS occurred_before_first_consent'));
+  assert.ok(live.includes('AND e.occurred_at>=c.first_consent_at'),'live events only from the first consent in that class');
+  assert.ok(live.includes('WHERE a.class_id=e.class_id'),'consent scope = the same class');
   const submitted=queries.find(x=>x.q.includes("'submission' AS source")).q;
   assert.ok(submitted.includes("e.answer->>'submissionId'"),'event tied to its own submission and that submission\'s consent');
 });

@@ -1,15 +1,16 @@
 # Dữ liệu nghiên cứu: phiên bản bài, mã nghiên cứu, đồng thuận và chỉ báo
 
-Patch P2, dựa trên commit P1 `c0942e1`. Migration: `docs/migrations/20261209_course_publication_versions.sql`.
+Patch P2: commit `9b973b6` và bản sửa nối tiếp, dựa trên P1 `c0942e1`. Migration `docs/migrations/20261209_course_publication_versions.sql` **phải được áp trước khi triển khai P2**; nếu chưa áp, mọi lần xuất bản sẽ bị từ chối và không có gì được xuất bản.
 
 ## 1. Phiên bản bài Student đã làm
 
 | Bước | Hệ thống làm gì |
 |---|---|
-| Teacher xuất bản | `studio_course_publications_v1` giữ bản đang xuất bản. Mỗi lần xuất bản, một bản sao được ghi vào `studio_course_publication_versions_v1` (khóa: shell, draft, revision). |
+| Teacher xuất bản | Bản công bố (`studio_course_publications_v1`) và bản lưu lịch sử (`studio_course_publication_versions_v1`, khóa `shell_id + draft_id + revision`, kèm nội dung) được ghi **trong cùng một câu lệnh SQL**, tức một giao dịch. Chỉ báo thành công khi cả hai đã lưu. Ghi lịch sử lỗi thì không có gì được xuất bản, và API trả 503 `HISTORY_UNAVAILABLE`. Hai lần xuất bản sát nhau được khóa dòng xếp thứ tự; bản cũ hơn không ghi đè được bản mới. |
 | Student mở bài | Server trả bài kèm `version {draftId, revision, publishedAt}` và một **biên nhận có chữ ký** (HMAC, khóa suy từ `RESEARCH_PSEUDONYM_KEY`). Biên nhận gắn với Student, bài và revision, có hạn 14 ngày. |
 | Student bấm Check | Gửi lại biên nhận. Server chấm theo **đúng revision đã mở**, lấy từ lịch sử, kể cả khi Teacher đã xuất bản bản mới. Không có lịch sử (chưa áp migration) thì trả 409 "Reload the lesson", không chấm sai. |
-| Student Submit | Hoạt động thuộc bài Studio thì bắt buộc có biên nhận hợp lệ. Thiếu, sửa, dùng biên nhận của người khác hoặc của bài khác đều bị từ chối 409. Bài nộp lưu `metadata.lessonVersion = {shellId, draftId, revision, openedAt, currentAtSubmit, currentRevisionAtSubmit}`. |
+| Student Submit | Hoạt động thuộc bài Studio thì bắt buộc có biên nhận hợp lệ. Server kiểm thêm hai điều: phiên bản đó **còn truy xuất được** (nếu không: `LESSON_VERSION_UNAVAILABLE`), và **có đúng hoạt động được giao**, hiển thị và tương tác được (nếu không: `ACTIVITY_NOT_IN_VERSION`). Bài nộp lưu `metadata.lessonVersion = {shellId, draftId, revision, openedAt, currentAtSubmit, currentRevisionAtSubmit}`. |
+| Ảnh trong bài | URL ảnh ghi rõ phiên bản (`draftId`, `revision`). Teacher thay hoặc bỏ ảnh ở R2 thì Student đang làm R1 vẫn thấy ảnh R1, kể cả khi ảnh đó đã được lưu trữ (archive) trong thư viện. |
 | Teacher Responses | Mỗi bài nộp hiện "Lesson revision n" và "(published now: m)" nếu bản đang xuất bản đã khác. |
 | CSV bài nộp | Cột `lesson_shell_id, lesson_draft_id, lesson_revision, lesson_opened_at, lesson_current_at_submit, lesson_current_revision_at_submit`. |
 | Mở lại đúng bản | Teacher hoặc Admin gọi `GET /api/authoring/publish-course?shellId=<lesson_shell_id>&draftId=<lesson_draft_id>&revision=<lesson_revision>`. Student không chọn được bản cũ. |
@@ -25,20 +26,24 @@ Bài tĩnh cũ (engine lesson-host) có mã tài nguyên giống ô bài nhưng 
   - Dữ liệu cũ không nối được thì dùng mã đã lưu (`student_code` hoặc `participant_code`).
 - **Lỗi đã sửa:** trước đây CSV sự kiện so `submissions.student_user_id` (mã tài khoản `auth_users`) với `participants.student_user_id` (mã bảng `users`). Hai mã này khác nhau với Student đăng nhập, nên CSV sự kiện gần như luôn rỗng dù Student đã đồng thuận.
 
-## 3. Điều kiện vào CSV (quy tắc hiện tại, chờ nhóm nghiên cứu xác nhận)
+## 3. Điều kiện vào CSV (mặc định tạm thời, đã áp dụng)
 
-| Dữ liệu | Vào CSV khi | Ghi chú |
-|---|---|---|
-| Bài nộp | Chính bài nộp đó có `researchConsent = true` | Bài nộp không tick vẫn lưu và Teacher vẫn chấm, nhưng không vào CSV |
-| Sự kiện Submit trong Courses (`source=submission`) | Bài nộp tương ứng có đồng thuận | Mỗi sự kiện theo đồng thuận của chính bài nộp đó |
-| Sự kiện lớp trực tiếp (`source=live-session`) | Student có **ít nhất một** bài nộp đồng thuận trong lớp đó | **Kể cả sự kiện xảy ra trước lần đồng thuận đầu tiên.** Cột `occurred_before_first_consent` và `first_consent_at` đánh dấu các sự kiện này |
+| Dữ liệu | Vào CSV khi |
+|---|---|
+| Bài nộp Courses | Chính bài nộp đó có `researchConsent = true`. Xét riêng cho từng bài nộp |
+| Sự kiện Submit trong Courses (`source=submission`) | Bài nộp tương ứng có đồng thuận |
+| Sự kiện Live Class (`source=live-session`) | Student đã có bài nộp đồng thuận **trong cùng lớp**, và sự kiện xảy ra **từ thời điểm đồng thuận hợp lệ đầu tiên trở đi**. Sự kiện trước thời điểm đó không bao giờ được xuất. |
 
-Câu hỏi để nhóm nghiên cứu quyết định:
-1. Có giữ sự kiện trước thời điểm đồng thuận không? Nếu không, chỉ cần lọc `occurred_before_first_consent = false` khi phân tích, hoặc đổi điều kiện trong `server/research/export.js`.
-2. Nếu Student tick ở bài đầu rồi bỏ tick ở bài sau, thì xem là rút đồng thuận, hay chỉ áp cho từng bài nộp? Mã hiện tại áp theo từng bài nộp, còn sự kiện lớp trực tiếp chỉ cần một lần đồng thuận.
-3. Đồng thuận hiện được hỏi ở mỗi lần nộp. Có cần một bản ghi đồng thuận riêng cho mỗi người tham gia (thời điểm, phiên bản câu chữ) không?
+- Cột `consent_since` ghi mốc đồng thuận dùng để xét. Với Live Class, đó là bài nộp đồng thuận đầu tiên trong lớp; với sự kiện Submit, đó là thời điểm nộp chính bài đó.
+- Bài nộp không tick vẫn lưu, Teacher vẫn thấy trong Responses và chấm được, nhưng không vào CSV.
+- Câu chữ đồng thuận hiện dùng là **dữ liệu thử**: "I agree that my de-identified learning data may be used for research."
 
-Câu chữ hiện dùng: "I agree that my de-identified learning data may be used for research." Đây là **dữ liệu thử**, chờ duyệt câu chính thức.
+### Đề xuất để nhóm nghiên cứu chốt
+
+1. **Một bản ghi đồng thuận riêng** cho mỗi người tham gia trong từng nghiên cứu. Bản ghi có: mã nghiên cứu, mã người tham gia, thời điểm, phạm vi (lớp, khóa, loại dữ liệu) và phiên bản câu chữ. Khi đó, mọi điều kiện xuất CSV xét theo bản ghi này, thay cho ô tick ở từng bài nộp.
+2. **Ô bỏ chọn ở một bài nộp** chỉ có nghĩa là bài đó chưa được đồng ý đưa vào nghiên cứu. Nó không rút đồng thuận chung.
+3. **Rút đồng thuận toàn nghiên cứu** là một thao tác riêng, có thời điểm, kèm quy tắc rõ ràng cho dữ liệu đã xuất trước đó: giữ, đánh dấu, hay xóa ở lần xuất sau.
+4. Sau khi chốt: thêm bảng đồng thuận (migration mới), màn hình đồng thuận và rút đồng thuận, và chuyển các điều kiện CSV sang bảng này.
 
 ## 4. Chỉ báo: hệ thống đang thu được gì
 
@@ -68,7 +73,7 @@ Hai sự kiện học độc lập trong Courses (mở bài, Check) **chưa đư
 **`kind=events`:**
 - `research_participant_id`, `source` (`live-session` | `submission`), `session_id`, `class_id`, `lesson_id`, `activity_id`
 - `event_type`, `is_correct`, `score`, `occurred_at`, `submission_id`, `lesson_revision`
-- `first_consent_at`, `occurred_before_first_consent`
+- `consent_since`
 
 Không bao giờ xuất: họ tên, Student ID, email, nội dung trả lời, metadata thô.
 

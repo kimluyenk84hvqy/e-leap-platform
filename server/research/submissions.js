@@ -2,7 +2,7 @@ import { getResearchDb } from '../_research-db.js';
 import { requireAuth,requireSameOrigin,teacherOwnsClass,studentInClass,ensureResearchStaffUser } from '../_auth.js';
 import { requireSubmissionSchema } from '../_submission-schema-contract.js';
 import { validateAssignedResponse } from '../_submission-payload-contract.js';
-import { readVersionReceipt,courseShellOfAssignment } from './lesson-version.js';
+import { readVersionReceipt,courseShellOfAssignment,lessonForVersion,versionHasActivity } from './lesson-version.js';
 
 const studentSelect=(assignmentId,userId)=>assignmentId
   ? `assignment:${assignmentId}:student:${userId}`
@@ -132,6 +132,11 @@ export default async function handler(req,res){
         if(receipt!==undefined||current?.has_activity){
           const read=readVersionReceipt(receipt,{userId:user.user_id,shellId:courseShell});
           if(!read.ok)return res.status(409).json({ok:false,code:read.code,error:'Reload the lesson, then submit again.'});
+          // The version must still be retrievable and must contain the assigned activity.
+          const opened=await lessonForVersion(sql,read.version);
+          if(!opened)return res.status(409).json({ok:false,code:'LESSON_VERSION_UNAVAILABLE',error:'This lesson version is not on record. Reload the lesson.'});
+          if(!versionHasActivity(opened.lesson,String(a[0].activity_id||'')))
+            return res.status(409).json({ok:false,code:'ACTIVITY_NOT_IN_VERSION',error:'This assignment is not part of the lesson version you opened. Reload the lesson.'});
           const currentAtSubmit=Boolean(current)&&current.draft_id===read.version.draftId&&Number(current.draft_revision)===read.version.revision;
           lessonVersion={...read.version,currentAtSubmit,currentRevisionAtSubmit:current?Number(current.draft_revision):null};
         }
