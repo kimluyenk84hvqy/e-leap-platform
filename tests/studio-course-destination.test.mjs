@@ -7,6 +7,7 @@ import {destinationFromLessonShell,sameDestination} from '../assets/js/authoring
 import {validateNativePackage} from '../assets/js/authoring/native-blueprint.js';
 import {courseProfileById,validateCourseIdentity,skillTagIssues} from '../assets/js/authoring/course-profile-registry.js';
 import * as mediaGrants from '../server/authoring/media-grants.js';
+import * as designApprovals from '../server/authoring/design-approvals.js';
 const {SourceTextModule,SyntheticModule}=vm;
 if(!SourceTextModule)throw Error('Run with node --experimental-vm-modules');
 
@@ -62,7 +63,7 @@ async function draftHandler(){
     '../_auth.js':{requireSameOrigin:()=>true,requireAuth:async(req,res)=>req.actor},
     '../../assets/js/authoring/course-profile-registry.js':{courseProfileById,validateCourseIdentity,skillTagIssues},
     './studio-entitlement.js':{studioPermissions:()=>['studio:edit']},
-    './media-grants.js':mediaGrants
+    './media-grants.js':mediaGrants,'./design-approvals.js':designApprovals
   };
   const context=vm.createContext({process:{env:{VERCEL_ENV:'preview'}},console,Buffer});
   const module=new SourceTextModule(source,{context});const cache=new Map();

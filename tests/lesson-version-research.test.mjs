@@ -17,6 +17,7 @@ import {resolveCourseSlot} from '../server/authoring/course-slots.js';
 import {studioPermissions} from '../server/authoring/studio-entitlement.js';
 import {projectCourseLesson,checkCourseActivity,courseImage} from '../server/authoring/course-learner.js';
 import * as mediaGrants from '../server/authoring/media-grants.js';
+import * as designApprovals from '../server/authoring/design-approvals.js';
 const {SourceTextModule,SyntheticModule}=vm;
 process.env.RESEARCH_PSEUDONYM_KEY='test-key';
 const {issueVersionReceipt,readVersionReceipt}=lessonVersion;
@@ -82,7 +83,7 @@ async function load(store,actor){
     '../_research-db.js':{getResearchDb:()=>store.sql,isBoundToExpectedPreviewDatabase:()=>true},
     './course-publication.js':{recordCoursePublication:(sql,args)=>recordCoursePublication(sql,args,{gate:()=>[]})},
     './studio-entitlement.js':{studioPermissions},
-    './media-grants.js':mediaGrants,
+    './media-grants.js':mediaGrants,'./design-approvals.js':designApprovals,
     './course-slots.js':{resolveCourseSlot},
     './course-learner.js':{courseImage,projectCourseLesson,checkCourseActivity},
     '../content/catalog.js':{loadOverlay:async()=>({shells:[]})},

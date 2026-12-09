@@ -5,6 +5,7 @@ import vm from 'node:vm';
 import {courseProfileById,validateCourseIdentity,skillTagIssues} from '../assets/js/authoring/course-profile-registry.js';
 import {suggestCoursePlan} from '../assets/js/authoring/course-adaptive-plan.js';
 import * as mediaGrants from '../server/authoring/media-grants.js';
+import * as designApprovals from '../server/authoring/design-approvals.js';
 const {SourceTextModule,SyntheticModule}=vm;
 if(!SourceTextModule)throw Error('Run with node --experimental-vm-modules');
 const source=await readFile(new URL('../server/authoring/lessons.js',import.meta.url),'utf8');
@@ -22,7 +23,7 @@ function harness(){
   if(q.includes('SELECT lesson_id,course_profile_id,advanced_skill_id')){
    return [...rows.entries()].filter(([,row])=>row.owner===params[0]).map(([id,row])=>({lesson_id:id,course_profile_id:row.course,advanced_skill_id:row.skill,title:row.title,revision:row.revision,updated_at:row.updated}));
   }
-  if(q.includes('SELECT owner_user_id,revision')){const row=rows.get(params[0]);return row?[{owner_user_id:row.owner,revision:row.revision,course_profile_id:row.course,lesson_number:row.lesson.lessonNumber,course_lesson_key:row.lesson.courseLessonKey,copied_from:row.lesson.copiedFrom||null}]:[];}
+  if(q.includes('SELECT owner_user_id,revision')){const row=rows.get(params[0]);return row?[{owner_user_id:row.owner,revision:row.revision,course_profile_id:row.course,lesson_number:row.lesson.lessonNumber,course_lesson_key:row.lesson.courseLessonKey,copied_from:row.lesson.copiedFrom||null,framework:row.lesson.framework===true,design_gates:row.lesson.design?.gates??null,design_shortened:row.lesson.design?.shortened??null}]:[];}
   if(q.startsWith('SELECT lesson,revision FROM studio_lesson_drafts_v1')){const row=rows.get(params[0]);return row&&row.owner===params[1]?[{lesson:structuredClone(row.lesson),revision:row.revision}]:[];}
   if(q.startsWith('SELECT user_id,email,role,status FROM auth_users'))return accounts.filter(a=>a.email===params[0]);
   if(q.startsWith('INSERT INTO studio_lesson_drafts_v1')){
@@ -42,7 +43,7 @@ function harness(){
   '../_auth.js':{requireAuth:async(req,res,roles)=>{if(!req.actor){res.status(401).json({ok:false});return null}if(!roles.includes(req.actor.role)){res.status(403).json({ok:false});return null}return req.actor},requireSameOrigin:()=>true},
   '../../assets/js/authoring/course-profile-registry.js':{courseProfileById,validateCourseIdentity,skillTagIssues},
     './studio-entitlement.js':{studioPermissions:u=>u.email==='teacher@qa.test'?['studio:edit']:[]},
-    './media-grants.js':mediaGrants
+    './media-grants.js':mediaGrants,'./design-approvals.js':designApprovals
  };
  return {user,rows,mocks,accounts};
 }
@@ -77,6 +78,20 @@ test('Draft API: auth, tenant isolation, revision locks, restricted source and n
  out=res();await handler({method:'POST',actor:h.user,body:{lesson:{...example(),status:'published'},expectedRevision:2}},out);assert.equal(out.code,422);
  out=res();await handler({method:'POST',actor:h.user,body:{lesson:{...example(),screens:[{sourceReviewDraft:{}}]},expectedRevision:2}},out);assert.equal(out.code,422);
  out=res();await handler({method:'DELETE',actor:h.user},out);assert.equal(out.code,405);
+});
+test('Draft API: browser-written design approvals are removed; framework flag is sticky; old drafts unaffected',async()=>{
+ const h=harness(),{default:handler}=await setup(h);
+ const forged={approved:true,signature:'x',by:{role:'admin',userId:'me'},at:'now'};
+ let out=res();await handler({method:'POST',actor:h.user,body:{lesson:{...example(),framework:true,design:{schema:'eleap-lesson-design-v1',gates:{1:forged},shortened:{8:{reason:'r',approved:true}}}},expectedRevision:0}},out);
+ assert.equal(out.code,201);
+ out=res();await handler({method:'GET',actor:h.user,query:{id:'lesson-001'}},out);
+ assert.deepEqual(out.body.draft.design.gates,{});assert.equal(out.body.draft.design.shortened[8].approved,false);assert.equal(out.body.draft.framework,true);
+ out=res();await handler({method:'POST',actor:h.user,body:{lesson:{...example(),framework:false,design:{gates:{2:forged}}},expectedRevision:1}},out);assert.equal(out.code,200);
+ out=res();await handler({method:'GET',actor:h.user,query:{id:'lesson-001'}},out);
+ assert.equal(out.body.draft.framework,true);assert.deepEqual(out.body.draft.design.gates,{});
+ const old=example();old.id='lesson-old1';
+ out=res();await handler({method:'POST',actor:h.user,body:{lesson:old,expectedRevision:0}},out);assert.equal(out.code,201);
+ out=res();await handler({method:'GET',actor:h.user,query:{id:'lesson-old1'}},out);assert.equal(out.body.draft.design,undefined);assert.equal(out.body.draft.framework,undefined);
 });
 test('Course-guided planning cannot simulate completed AI agents or publication',()=>{
  const plan=suggestCoursePlan({courseProfileId:'objective-pet-b1',focus:'Reading',paragraphCount:3});

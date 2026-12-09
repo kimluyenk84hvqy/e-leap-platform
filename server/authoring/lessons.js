@@ -2,6 +2,7 @@ import {getResearchDb,isBoundToExpectedPreviewDatabase} from '../_research-db.js
 import {studioPermissions} from './studio-entitlement.js';
 import {lessonAssetIds,copyDraftWithGrants,missingTable} from './media-grants.js';
 import {requireAuth,requireSameOrigin} from '../_auth.js';
+import {carryServerDesignState,approveDesignGate,approveShortenedStage,readHandedOverDraft} from './design-approvals.js';
 import {courseProfileById,validateCourseIdentity,skillTagIssues} from '../../assets/js/authoring/course-profile-registry.js';
 const fail=(res,status,error,code)=>res.status(status).json({ok:false,error,code});
 const goodId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{4,120}$/.test(v);
@@ -74,6 +75,7 @@ export default async function handler(req,res){
   const sql=getResearchDb();
   if(req.method==='GET'){
    const id=String(req.query?.id||'');
+   if(id&&req.query?.handedOver==='1')return readHandedOverDraft(sql,user,id,res);
    if(id){
     if(!goodId(id))return fail(res,400,'Invalid ID','INVALID_ID');
     const rows=await sql`SELECT lesson_id,lesson,revision,updated_at FROM studio_lesson_drafts_v1
@@ -89,11 +91,15 @@ export default async function handler(req,res){
    return res.status(200).json({ok:true,drafts:rows.map(r=>({id:r.lesson_id,courseProfileId:r.course_profile_id,lessonNumber:r.lesson_number||'',courseLessonKey:r.course_lesson_key||undefined,advancedSkillId:r.advanced_skill_id,skillTags:r.skill_tags||undefined,title:r.title,revision:r.revision,savedAt:r.updated_at}))});
   }
   if(req.body?.action==='copy-to-teacher')return copyDraftToTeacher(sql,user,req.body,res);
+  if(req.body?.action==='approve-design-gate')return approveDesignGate(sql,user,req.body,res);
+  if(req.body?.action==='approve-design-shortened')return approveShortenedStage(sql,user,req.body,res);
   const lesson=req.body?.lesson,expected=req.body?.expectedRevision;
   const problems=validateServerLesson(lesson);
   if(problems.length)return fail(res,422,problems.join('; '),'INVALID_DRAFT');
   if(!Number.isSafeInteger(expected)||expected<0)return fail(res,400,'Expected revision is required','REVISION_REQUIRED');
-  const current=await sql`SELECT owner_user_id,revision,course_profile_id,lesson->>'lessonNumber' AS lesson_number,lesson->>'courseLessonKey' AS course_lesson_key,lesson->'copiedFrom' AS copied_from FROM studio_lesson_drafts_v1 WHERE lesson_id=${lesson.id} LIMIT 1`;
+  const current=await sql`SELECT owner_user_id,revision,course_profile_id,lesson->>'lessonNumber' AS lesson_number,lesson->>'courseLessonKey' AS course_lesson_key,lesson->'copiedFrom' AS copied_from,lesson->'framework' AS framework,lesson->'design'->'gates' AS design_gates,lesson->'design'->'shortened' AS design_shortened FROM studio_lesson_drafts_v1 WHERE lesson_id=${lesson.id} LIMIT 1`;
+  // Design approvals and the framework flag come from the stored draft, never from the browser.
+  carryServerDesignState(lesson,current.length?{framework:current[0].framework===true,design:{gates:current[0].design_gates,shortened:current[0].design_shortened}}:null);
   // copiedFrom is set only by the Admin hand-over; a save can never add or change it
   // (it allows taking over a publication of the original draft).
   if(current.length&&current[0].copied_from)lesson.copiedFrom=current[0].copied_from;else delete lesson.copiedFrom;

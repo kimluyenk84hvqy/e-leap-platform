@@ -10,6 +10,7 @@ import {studioPermissions} from '../server/authoring/studio-entitlement.js';
 process.env.STUDIO_EDITOR_EMAILS='teacher@qa.test, Other@QA.test, editor@qa.test';
 process.env.STUDIO_B2_PUBLISHER_EMAILS='teacher@qa.test, Other@QA.test';
 import * as mediaGrants from '../server/authoring/media-grants.js';
+import * as designApprovals from '../server/authoring/design-approvals.js';
 const {SourceTextModule,SyntheticModule}=vm;
 if(!SourceTextModule)throw Error('Run with node --experimental-vm-modules');
 
@@ -56,7 +57,7 @@ async function load(){
       state.published.set(shellId,{draftId,ownerId});return {ok:true,shellId};
     }},
     './studio-entitlement.js':{studioPermissions},
-    './media-grants.js':mediaGrants,
+    './media-grants.js':mediaGrants,'./design-approvals.js':designApprovals,
     './course-slots.js':{resolveCourseSlot},
     '../content/catalog.js':{loadOverlay:async()=>({shells:[]})},
     '../research/lesson-version.js':{issueVersionReceipt:()=>'receipt',readVersionReceipt:()=>({ok:false,code:'LESSON_VERSION_INVALID'}),recordPublicationVersion:async()=>true,lessonForVersion:async()=>null},

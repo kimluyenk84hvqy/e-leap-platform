@@ -8,6 +8,7 @@ import {randomUUID} from 'node:crypto';
 import vm from 'node:vm';
 import {courseProfileById,validateCourseIdentity,skillTagIssues} from '../assets/js/authoring/course-profile-registry.js';
 import * as grants from '../server/authoring/media-grants.js';
+import * as designApprovals from '../server/authoring/design-approvals.js';
 import {makeSql,pgAvailable} from './helpers/psql-sql.mjs';
 const {SourceTextModule,SyntheticModule}=vm;
 const skip=!pgAvailable()?'no PostgreSQL reachable (set ELEAP_TEST_PG)':false;
@@ -21,7 +22,7 @@ async function lessons(sql){
     '../_auth.js':{requireAuth:async(req)=>req.actor,requireSameOrigin:()=>true},
     '../../assets/js/authoring/course-profile-registry.js':{courseProfileById,validateCourseIdentity,skillTagIssues},
     './studio-entitlement.js':{studioPermissions:()=>['studio:edit']},
-    './media-grants.js':grants};
+    './media-grants.js':grants,'./design-approvals.js':designApprovals};
   const context=vm.createContext({process:{env:{VERCEL_ENV:'preview'}},console,Buffer});
   const module=new SourceTextModule(source,{context}),cache=new Map();
   await module.link(async name=>{if(!mocks[name])throw Error('Unknown module '+name);
