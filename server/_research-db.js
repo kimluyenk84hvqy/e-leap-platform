@@ -46,7 +46,9 @@ export function isBoundToExpectedPreviewDatabase(){
     const host=new URL(getConnectionString()).hostname.toLowerCase();
     // Unique to Neon branch br-holy-surf-b3fhwfih, including read-write,
     // pooled and Neon compute-binding host variants.
-    return /^ep-square-term-b35ucjfc(?:[-.]|$)/.test(host) &&
+    const expected = process.env.ELEAP_PREVIEW_EXPECTED_ENDPOINT || 'ep-square-term-b35ucjfc';
+    if (!/^ep-[a-z0-9-]+$/.test(expected)) return false;
+    return (host.startsWith(expected + '-') || host.startsWith(expected + '.')) &&
       host.endsWith('.neon.tech');
   }catch{return false;}
 }
