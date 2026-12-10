@@ -42,7 +42,10 @@ import {makeLifeU12AcceptanceFixture,LIFE_U12_FIXTURE_ID} from './authoring/pilo
 import {learnerBlockReady} from './authoring/learner-preview-policy.js';
 import {LEARNING_ARC,phaseForScreen,lessonArcSummary} from './authoring/learning-arc.js';
 import {CERTIFIED_TEMPLATES,TEMPLATE_TOKENS,makeCertifiedTemplate,changeCertifiedVariant,validateCertifiedTemplate,applyCertifiedTemplate,draftSourceFromScreen,certifiedLayoutSignature,certifiedSourceSignature} from './authoring/certified-templates.js';
-import {renderCertifiedVisual,renderCertifiedEditor} from './authoring/certified-template-render.js';
+import {validateStudioLessonFile} from './authoring/studio-lesson-file.js';
+import {wireModelAnswers} from './authoring/model-answer-reveal.js';
+import {fitPresentationContent} from './authoring/presentation-fit.js';
+import {renderCertifiedVisual,renderCertifiedEditor,coverDataFromBlocks,renderPartCover,COVER_STYLES,PART_COVER_STYLES} from './authoring/certified-template-render.js';
 import {evaluateCertifiedGates,certifiedGroupStatus,projectionReviewValid,recordProjectionReview} from './authoring/certification-gates.js';
 import {showTemplateReviewGallery,acceptedLayoutVariants} from './authoring/template-review-gallery.js';
 import {showMethodReviewGallery} from './authoring/method-review-gallery.js';
@@ -376,6 +379,8 @@ function render(){
   wire();
   wireStudioControlDock(root,previewRole);
   wireCourseWorkspaces();
+  wireModelAnswers(root);
+  fitPresentationContent(root,previewRole,lesson.decorTheme);document.fonts?.ready?.then(()=>fitPresentationContent(root,previewRole,lesson.decorTheme));
 }
 // Scoped, reversible visual projection: no saved lesson data is rewritten.
 function isB2U41(){return lesson.courseProfileId==='objective-first-b2'&&lesson.lessonNumber==='U4.1';}
@@ -539,10 +544,12 @@ function renderPublishedCourse(){
  });
  wirePedagogy(root,screen,previewRole,renderPublishedCourse);
  wireStudioControlDock(root,previewRole);
+ wireModelAnswers(root);
+ fitPresentationContent(root,previewRole,lesson.decorTheme);
 }
 function renderCanvas(s){
  if(s.sourceReviewDraft&&['student','guest','presentation'].includes(previewRole))return '<div class="canvas-wrap"><section class="lesson-canvas"><p class="studio-no-content">This source activity is awaiting teacher review and is not available to learners.</p></section></div>';
- if(s.resourceStage)return renderResourceStage(s,lesson.resourceBank,previewRole);if(s.functionalDraft)return renderFunctionalSlide(s,previewRole);if(s.methodDraft)return renderMethodTemplateCanvas(s,previewRole,u6SourceByScreen.get(s.id)||null,u6AnswersByScreen.get(s.id+':'+(u6AccountByScreen.get(s.id)||'A'))||{},u6AccountByScreen.get(s.id)||'A',u6SourceErrors.get(s.id)||'');if(s.certifiedTemplate)return renderCertifiedVisual(s,previewRole,certifiedQuestionIndex.get(s.id)||0,certifiedAnswers.has(s.id),certifiedResponses.get(s.id+':'+(certifiedQuestionIndex.get(s.id)||0))||'');const t=lesson.theme;return `<div class="canvas-wrap" style="${auditoriumVariables()};--canvas-font:${cssFont(t.fontFamily)};--canvas-title-size:${Number(t.titleSize)||36}px;--canvas-body-size:${Number(t.bodySize)||18}px;--canvas-text:${safeColor(t.textColor,'#173f38')};--canvas-accent:${safeColor(t.accentColor,'#0d7d6d')};--canvas-bg:${safeColor(t.backgroundColor,'#fff')}"><div class="preview-strip"><b>${cap(previewRole)} preview</b><span>${esc(t.preset)} · ${esc(t.fontFamily)}</span></div><section class="lesson-canvas ${previewRole==='presentation'?'auditorium-preview':''} layout-${esc(s.layout||'standard')} template-${esc(s.templateId||'custom')} variant-${esc(s.visualVariant||'default')} preview-${esc(previewRole)}"><header class="canvas-hero"><div class="canvas-kicker">${esc(s.stage||'')}</div><h1 class="canvas-title" contenteditable="${!['student','guest','presentation'].includes(previewRole)}" data-edit="screen-title">${esc(s.title||'')}</h1><p class="canvas-instruction" contenteditable="${!['student','guest','presentation'].includes(previewRole)}" data-edit="screen-instruction">${esc(s.instruction||'')}</p></header><div class="canvas-body">${renderComboSteps(s)}${renderPedagogy(s,previewRole)}${(isB2U41()&&!layoutEditMode?renderB2U41ActivityLayout(s):null)??(previewRole==='presentation'&&!s.sourceReviewDraft?renderReadingRegions(s,renderBlock,renderRoleReviewBlocks):renderRoleReviewBlocks(s))}${['student','guest','presentation'].includes(previewRole)&&!s.blocks.some(b=>(!b.comboStep||b.comboStep===comboStep(s)?.id)&&learnerBlockReady(b))?'<p class="studio-no-content">This activity is not yet available.</p>':''}${['student','guest','presentation'].includes(previewRole)?'':'<div class="add-block"><button class="studio-btn primary" data-open-library>+ Add content / activity</button></div>'}</div></section></div>`}
+ if(s.resourceStage)return renderResourceStage(s,lesson.resourceBank,previewRole);if(s.functionalDraft)return renderFunctionalSlide(s,previewRole);if(s.methodDraft)return renderMethodTemplateCanvas(s,previewRole,u6SourceByScreen.get(s.id)||null,u6AnswersByScreen.get(s.id+':'+(u6AccountByScreen.get(s.id)||'A'))||{},u6AccountByScreen.get(s.id)||'A',u6SourceErrors.get(s.id)||'');if(!s.certifiedTemplate&&s.templateId==='section-divider'){const pc=renderPartCover(s,previewRole);if(pc)return pc;}if(!s.certifiedTemplate&&s.templateId==='lesson-cover'){const cd=coverDataFromBlocks(s,lesson);if(cd)return renderCertifiedVisual({...s,certifiedTemplate:cd},previewRole,0,false,'');}if(s.certifiedTemplate)return renderCertifiedVisual(s,previewRole,certifiedQuestionIndex.get(s.id)||0,certifiedAnswers.has(s.id),certifiedResponses.get(s.id+':'+(certifiedQuestionIndex.get(s.id)||0))||'');const t=lesson.theme;return `<div class="canvas-wrap" style="${auditoriumVariables()};--canvas-font:${cssFont(t.fontFamily)};--canvas-title-size:${Number(t.titleSize)||36}px;--canvas-body-size:${Number(t.bodySize)||18}px;--canvas-text:${safeColor(t.textColor,'#173f38')};--canvas-accent:${safeColor(t.accentColor,'#0d7d6d')};--canvas-bg:${safeColor(t.backgroundColor,'#fff')}"><div class="preview-strip"><b>${cap(previewRole)} preview</b><span>${esc(t.preset)} · ${esc(t.fontFamily)}</span></div><section class="lesson-canvas ${previewRole==='presentation'?'auditorium-preview':''} layout-${esc(s.layout||'standard')} template-${esc(s.templateId||'custom')} variant-${esc(s.visualVariant||'default')} preview-${esc(previewRole)}"><header class="canvas-hero"><div class="canvas-kicker">${esc(s.stage||'')}</div><h1 class="canvas-title" contenteditable="${!['student','guest','presentation'].includes(previewRole)}" data-edit="screen-title">${esc(s.title||'')}</h1><p class="canvas-instruction" contenteditable="${!['student','guest','presentation'].includes(previewRole)}" data-edit="screen-instruction">${esc(s.instruction||'')}</p></header><div class="canvas-body">${renderComboSteps(s)}${renderPedagogy(s,previewRole)}${(isB2U41()&&!layoutEditMode?renderB2U41ActivityLayout(s):null)??(previewRole==='presentation'&&!s.sourceReviewDraft?renderReadingRegions(s,renderBlock,renderRoleReviewBlocks):renderRoleReviewBlocks(s))}${['student','guest','presentation'].includes(previewRole)&&!s.blocks.some(b=>(!b.comboStep||b.comboStep===comboStep(s)?.id)&&learnerBlockReady(b))?'<p class="studio-no-content">This activity is not yet available.</p>':''}${['student','guest','presentation'].includes(previewRole)?'':'<div class="add-block"><button class="studio-btn primary" data-open-library>+ Add content / activity</button></div>'}</div></section></div>`}
 function renderRoleReviewBlocks(s){
  const pictures=activePictureGroup(s);
  if(pictures&&!s.sourceReviewDraft){const hidden=new Set(pictures.flatMap(p=>[p.modelId,p.imageId]));return s.blocks.map((b,i)=>hidden.has(b.id)?'':renderBlock(b,i)).join('')+renderPictureReveal(s,previewRole);}
@@ -557,17 +564,18 @@ function renderRoleReviewBlocks(s){
  return s.blocks.map((b,i)=>visible.has(b.id)?renderBlock(b,i):'').join('');
 }
 function renderComboSteps(s){if(!s.combo?.steps?.length)return '';return `<nav class="combo-step-nav" aria-label="Learning steps">${s.combo.steps.map((step,i)=>`<button type="button" data-combo-step="${esc(step.id)}" class="combo-step-button ${comboStep(s)?.id===step.id?'active':''}" aria-current="${comboStep(s)?.id===step.id?'step':'false'}"><small>${i+1}</small>${esc(step.label)}</button>`).join('')}</nav>${s.sourceReviewDraft&&['assigned','expert'].includes(s.combo.activeStep)?'<div class="jigsaw-assignment-picker"><strong>Review Student A / B / C · not live learner access</strong> '+['A','B','C'].map(label=>'<button type="button" class="studio-btn" data-jigsaw-select="'+label+'" aria-pressed="'+(label===(jigsawPreviewAccounts.get(s.id)||'A')?'true':'false')+'">'+label+'</button>').join('')+'</div>':''}`}
-function slotForBlock(b){return ['image','video','audio'].includes(b.type)?'media':b.type==='vocabulary'?'word-list':b.type==='grammar-note'?'grammar':b.type==='text'?'passage':'activity'}
-function renderBlock(b,i){if(!pedagogyVisible(currentScreen(),b,previewRole))return '';if(b.audience==='teacher'||b.audience==='internal')return '';if(b.jigsawAssignment&&['assigned','expert'].includes(comboStep(currentScreen())?.id)&&b.jigsawAssignment!==(jigsawPreviewAccounts.get(currentScreen().id)||'A'))return '';if(b.comboStep&&comboStep(currentScreen())?.id!==b.comboStep)return '';if(!learnerBlockReady(b)&&['student','guest','presentation'].includes(previewRole))return '';return `<section class="block ${i===selectedBlock?'selected':''}" data-slot="${slotForBlock(b)}" data-block="${i}">${blockPreview(b)}</section>`}
+/* Support text (language bank, model answer, headings) belongs with the task, never in the reading column. */
+function slotForBlock(b){return ['image','video','audio'].includes(b.type)?'media':b.type==='vocabulary'?'word-list':b.type==='grammar-note'?'grammar':b.type==='text'?(['language-bank','model-answer','heading','instruction'].includes(b.content?.role)?'activity':'passage'):'activity'}
+function renderBlock(b,i){if(!pedagogyVisible(currentScreen(),b,previewRole))return '';if(b.audience==='teacher'||b.audience==='internal')return '';if(b.jigsawAssignment&&['assigned','expert'].includes(comboStep(currentScreen())?.id)&&b.jigsawAssignment!==(jigsawPreviewAccounts.get(currentScreen().id)||'A'))return '';if(b.comboStep&&comboStep(currentScreen())?.id!==b.comboStep)return '';if(!learnerBlockReady(b)&&['student','guest','presentation'].includes(previewRole)&&!(previewRole==='presentation'&&['image','audio'].includes(b.type)))return '';return `<section class="block ${i===selectedBlock?'selected':''}" data-slot="${slotForBlock(b)}" data-block="${i}">${blockPreview(b)}</section>`}
 function allowedMediaUrl(src){const s=String(src||'').trim();return (/^https:\/\/[^\s"'<>]+$/i.test(s)||/^(?:\/(?!\/)|\.\.?\/)[^\s"'<>]+$/.test(s))?s:''}
 function blockPreview(b){
   const mediaSrc=allowedMediaUrl(b.content?.src)||documentMediaUrl(b.content?.assetId);
   const visibleLabels=!(['student','guest','presentation'].includes(previewRole));
   if(b.type==='text')return `<div class="studio-text-role role-${esc(b.content?.role||'body')}" contenteditable="${!['student','guest','presentation'].includes(previewRole)}" data-edit="block-text">${esc(b.content?.text||'')}</div>`;
-  if(b.type==='image'&&['student','guest','presentation'].includes(previewRole)&&!b.content?.src&&!b.content?.assetId)return '<div class="media-placeholder">Image unavailable</div>';
+  if(b.type==='image'&&['student','guest','presentation'].includes(previewRole)&&!b.content?.src&&!b.content?.assetId)return `<figure class="media-reserved media-reserved--image" aria-label="Photo to be added"><span class="media-reserved-tag">PHOTO</span><figcaption>${esc(b.content?.alt||b.content?.caption||'Photo to be added')}</figcaption></figure>`;
   if(b.type==='image'&&mediaSrc)return `<div class="block-label" ${visibleLabels?'':'hidden'}>Image</div><figure class="studio-asset"><img loading="lazy" src="${esc(mediaSrc)}" alt="${esc(neutralPhoto(currentScreen(),b)?'Selected animal photograph':b.content?.alt||'')}"/><figcaption>${esc(neutralPhoto(currentScreen(),b)?'':b.content?.caption||'')}</figcaption></figure>`;
   if(b.type==='image')return `<div class="block-label" ${visibleLabels?'':'hidden'}>Image</div><div class="media-placeholder"><div><strong>▧ ${esc(b.content?.caption||'Image')}</strong>${b.content?.src?esc(b.content.src):(b.content?.assetId?`Asset: ${esc(b.content.assetId)}`:'Choose an image from Media Library or paste a media path.')}</div></div>`;
-  if(b.type==='audio'&&['student','guest','presentation'].includes(previewRole)&&!b.content?.src&&!b.content?.assetId)return '<div class="media-placeholder">Audio unavailable</div>';
+  if(b.type==='audio'&&['student','guest','presentation'].includes(previewRole)&&!b.content?.src&&!b.content?.assetId)return `<div class="media-reserved media-reserved--audio" aria-label="Audio to be attached"><span class="media-reserved-play">▶</span><span>${esc(b.content?.label||'Listen')}${b.sourceTrack?' · Track '+esc(String(b.sourceTrack)):''}<small>audio file to be attached</small></span></div>`;
   if(b.type==='audio'&&mediaSrc)return `<div class="block-label" ${visibleLabels?'':'hidden'}>Audio</div><audio controls preload="none" src="${esc(mediaSrc)}"></audio>`;
   if(b.type==='audio')return `<div class="block-label" ${visibleLabels?'':'hidden'}>Audio</div><div class="media-placeholder"><div><strong>♪ ${esc(b.content?.label||'Audio')}</strong>${b.content?.src?esc(b.content.src):(b.content?.assetId?`Asset: ${esc(b.content.assetId)}`:'Add audio source')}</div></div>`;
   if(b.type==='video'&&['student','guest','presentation'].includes(previewRole)&&!b.content?.src&&!b.content?.assetId)return '<div class="media-placeholder">Video unavailable</div>';
@@ -609,7 +617,7 @@ function renderCertifiedProperties(){const s=currentScreen();if(s.certifiedTempl
  const isU5= s.certifiedTemplate.family==='cover'&&/^u5\.1$/i.test(String(lesson.lessonNumber||'').trim())&&/objective\s*pet\s*b1/i.test(String(lesson.courseLabel||''));
  const curated=isU5?'<section class="property-section"><h3>Recommended bright photos · U5.1</h3><p class="helper">Choose a brighter real photograph. Colourful airport travellers (Pexels free-to-use) or yellow tram + green bus (WordPress CC0).</p><div class="studio-photo-options"><button type="button" class="studio-btn primary" data-u51-photo-choice="airport">Use colourful airport photo</button><button type="button" class="studio-btn" data-u51-photo-choice="tram">Use yellow tram + green bus</button><button type="button" class="studio-btn" data-u51-cover-image>Use original airport photo</button></div><p class="helper">Replaces only this Cover photo. Text, other slides and answer keys remain untouched.</p></section>':'';
  return curated+renderCertifiedEditor(s)+renderCertifiedGatePanel(s);
-}const family=({'lesson-cover':'cover','lesson-aims':'aims','lead-in':'opener'})[s.templateId];return family?'<section class="property-section"><h3>Certified template</h3><button class="studio-btn primary" data-certify-current="'+family+'">Convert slide to certified '+family+' template</button><p class="helper">Existing source blocks are preserved. Complete the fixed template slots before publishing.</p></section>':'';}
+}const styleList=s.templateId==='lesson-cover'?COVER_STYLES:s.templateId==='section-divider'?PART_COVER_STYLES:null;const stylePicker=styleList?'<section class="property-section"><h3>Cover style</h3><p class="helper">Pick the layout that suits the photo. Only the look changes, not the content.</p><div class="studio-photo-options">'+styleList.map(x=>'<button type="button" class="studio-btn '+((s.coverStyle||styleList[0].id)===x.id?'primary':'')+'" data-cover-style="'+x.id+'" title="'+x.hint+'">'+x.label+'</button>').join('')+'</div></section>':'';const family=({'lesson-cover':'cover','lesson-aims':'aims','lead-in':'opener'})[s.templateId];return stylePicker+(family?'<section class="property-section"><h3>Certified template</h3><button class="studio-btn primary" data-certify-current="'+family+'">Convert slide to certified '+family+' template</button><p class="helper">Existing source blocks are preserved. Complete the fixed template slots before publishing.</p></section>':'');}
 function renderSourceAiWorkbenchProperties(){
  const screen=currentScreen(),steps=screen.combo?.steps||[];
  const active=comboStep(screen),pending=pendingInstructionReview?.screenId===screen.id?pendingInstructionReview:null;
@@ -686,6 +694,7 @@ function lessonProps(){
   <div class="studio-course-options">
    <button type="button" class="studio-btn primary" data-chatgpt-import>Import AI Lesson</button>
    <label class="studio-btn" style="cursor:pointer">Import complete lesson package<input type="file" data-native-lesson-file accept=".json,application/json" style="display:none"></label>
+   <label class="studio-btn" style="cursor:pointer" title="A full Studio lesson file (all slides, steps and activities) for the lesson this draft is bound to">Import Studio lesson file<input type="file" data-studio-lesson-file accept=".json,application/json" style="display:none"></label>
    <label class="studio-btn" style="cursor:pointer">Choose response JSON<input type="file" data-chatgpt-file accept=".json,application/json" style="display:none"></label>
   </div>
   ${lesson.assistedAuthoring?.reviews?`<div class="token-note">
@@ -790,6 +799,18 @@ function revealEvidence(quote){
   const mark=document.createElement('mark');mark.className='studio-evidence-highlight';
   range.surroundContents(mark);mark.scrollIntoView({behavior:'smooth',block:'nearest'});
   return true;
+}
+
+async function importStudioLessonFile(file){
+ if(!file||file.size>12000000)throw Error('Choose a Studio lesson file under 12 MB.');
+ const target=lesson;
+ if(target.status!=='draft'||target.resourceBank)throw Error('Open an ordinary editable lesson draft.');
+ const result=validateStudioLessonFile(JSON.parse(await file.text()),target);
+ if(!result.ok)throw Error(result.reason);
+ if(!confirm('Replace the active '+target.lessonNumber+' draft with '+result.lesson.screens.length+' slides from this file? The current draft is kept locally.'))return;
+ snapshotDraft();
+ lesson={...target,title:result.lesson.title||target.title,theme:result.lesson.theme||target.theme,screens:result.lesson.screens,deliveryPolicy:result.lesson.deliveryPolicy||target.deliveryPolicy,decorTheme:result.lesson.decorTheme||target.decorTheme};
+ selectedScreen=selectedBlock=0;ensureSchema();markDirty();render();status('Imported '+lesson.screens.length+' slides into '+target.lessonNumber+'.');
 }
 
 async function importNativeLessonPackage(file){
@@ -897,6 +918,7 @@ function wire(){
  document.querySelectorAll('[data-picture-reveal]').forEach(host=>wirePictureReveal(host,currentScreen(),previewRole));
  document.querySelectorAll('[data-local-interaction]').forEach(host=>{const b=currentScreen().blocks[Number(host.closest('[data-block]')?.dataset.block)];if(b&&interactiveSupported(b))wireInteractivePreview(host,b,previewRole);});
  document.querySelector('[data-refinement-undo]')?.addEventListener('click',()=>{if(!canRefine())return;const r=refinementHistory.undo(lesson,currentScreen());if(!r.ok){status(r.reason);return;}layoutHistory.clear(currentScreen());lesson.screens[selectedScreen]=r.screen;selectedLayoutRegion=null;markDirty();render();});
+  document.querySelector('[data-studio-lesson-file]')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{await importStudioLessonFile(file);}catch(error){status('Studio lesson import failed: '+error.message);}finally{e.target.value='';}});
   document.querySelector('[data-native-lesson-file]')?.addEventListener('change',async e=>{const file=e.target.files?.[0];if(!file)return;try{await importNativeLessonPackage(file);}catch(error){status('Lesson package import failed: '+error.message);}finally{e.target.value='';}});
   document.querySelector('[data-import-document]')?.addEventListener('click',()=>{
     const target=lesson;
@@ -1151,6 +1173,7 @@ function wire(){
     const result=applyCertifiedTemplate(currentScreen(),data);if(!result.ok)return;
     lesson.screens[selectedScreen]=result.screen;markDirty();render();
   });
+  document.querySelectorAll('[data-cover-style]').forEach(b=>b.onclick=()=>{currentScreen().coverStyle=b.dataset.coverStyle;markDirty();render();});
   document.querySelectorAll('[data-certified-variant]').forEach(b=>b.onclick=()=>{
     refineDesign('certified',b.dataset.certifiedVariant);
   });

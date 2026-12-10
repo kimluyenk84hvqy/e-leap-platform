@@ -10,8 +10,8 @@ export const VISUAL_TEMPLATE_CONTRACTS={
  'grammar-presentation':{family:'Grammar',layout:'two-column',maxBlocks:4},
  'controlled-practice':{family:'Practice',layout:'question-options',maxBlocks:3},
  'listening-task':{family:'Listening',layout:'question-options',maxBlocks:4},
- 'reading-task':{family:'Reading',layout:'reading-split',maxBlocks:4},
- 'speaking-task':{family:'Speaking',layout:'speaking-prompt',maxBlocks:3},
+ 'reading-task':{family:'Reading',layout:'reading-split',maxBlocks:10},
+ 'speaking-task':{family:'Speaking',layout:'speaking-prompt',maxBlocks:5},
  'consolidation':{family:'Review',layout:'three-cards',maxBlocks:4},
  'lesson-closing':{family:'Closing',layout:'hero',maxBlocks:4}
 };

@@ -3,7 +3,7 @@ import {AUDITORIUM,auditoriumVariables,auditAuditorium} from '../assets/js/autho
 const lesson=blocks=>({theme:{fontFamily:'Poppins'},screens:[{stage:'Reading',instruction:'Read and share.',blocks}]});
 const text={type:'text',content:{text:'The fox lives in the forest.'}};
 const fill={type:'fill',activity:{items:[{id:'1'}],evidenceByItem:{'1':{quote:'lives in the forest',why:'It identifies habitat.'}}}};
-test('golden typography and valid variables',()=>{assert.equal(AUDITORIUM.title,54);assert.equal(AUDITORIUM.reading,29);assert.match(auditoriumVariables(),/--aud-body:30px/);assert.doesNotMatch(auditoriumVariables(),/--aud-width/)});
+test('golden typography and valid variables',()=>{assert.equal(AUDITORIUM.title,54);assert.equal(AUDITORIUM.reading,40);assert.match(auditoriumVariables(),/--aud-body:40px/);assert.doesNotMatch(auditoriumVariables(),/--aud-width/)});
 test('valid quotation in reading step',()=>assert.equal(auditAuditorium(lesson([text,fill])).filter(x=>x[0]!=='info').length,0));
 test('missing evidence warns',()=>assert.ok(auditAuditorium(lesson([text,{type:'fill',activity:{items:[{id:'1'}]}}])).some(x=>x[1].includes('Evidence & Why'))));
 test('unmatched quotation warns, not automatic verification',()=>assert.ok(auditAuditorium(lesson([fill])).some(x=>x[1].includes('not found'))));

@@ -11,10 +11,10 @@ const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
 const ROLES=['instruction','question','passage','option','key','evidence'];
 
 test('Approved projection sizes are the reference and scale with slide width',()=>{
-  assert.deepEqual(ROLES.map(r=>TYPE_SCALE.roles[r].px),[32,30,29,30,30,29]);
+  assert.deepEqual(ROLES.map(r=>TYPE_SCALE.roles[r].px),[40,40,40,40,40,36]); // LIFE standard (chị chốt 09/12): learning text >=30, main content 38-46
   assert.equal(TYPE_SCALE.referenceSlideWidth,1896);
-  assert.equal(typeScalePx('instruction',1896),32);
-  assert.equal(Math.round(typeScalePx('passage',1342)*10)/10,20.5);
+  assert.equal(typeScalePx('instruction',1896),40);
+  assert.equal(Math.round(typeScalePx('passage',1342)*10)/10,28.3);
   assert.equal(typeScalePx('question',500),TYPE_SCALE.minPx,'floor on very small canvases');
 });
 
@@ -53,10 +53,10 @@ test('Every content-role rule in the template stylesheets uses the shared tokens
 });
 
 test('Older type tables read role sizes from the shared scale',()=>{
-  assert.deepEqual([AUDITORIUM.instruction,AUDITORIUM.body,AUDITORIUM.reading,AUDITORIUM.key,AUDITORIUM.why],[32,30,29,30,29]);
+  assert.deepEqual([AUDITORIUM.instruction,AUDITORIUM.body,AUDITORIUM.reading,AUDITORIUM.key,AUDITORIUM.why],[40,40,40,40,36]);
   const z=COMBO_TYPOGRAPHY.zones;
-  assert.deepEqual([z.instruction.px,z.question.px,z.passage.px,z.option.px,z.key.px,z.evidence.px,z.why.px],[32,30,29,30,30,29,29]);
-  assert.deepEqual([TEMPLATE_TOKENS.instructionPx,TEMPLATE_TOKENS.questionPx,TEMPLATE_TOKENS.bodyPx,TEMPLATE_TOKENS.answerPx,TEMPLATE_TOKENS.openerQuestionPx],[32,30,29,30,30]);
+  assert.deepEqual([z.instruction.px,z.question.px,z.passage.px,z.option.px,z.key.px,z.evidence.px,z.why.px],[40,40,40,40,40,36,36]);
+  assert.deepEqual([TEMPLATE_TOKENS.instructionPx,TEMPLATE_TOKENS.questionPx,TEMPLATE_TOKENS.bodyPx,TEMPLATE_TOKENS.answerPx,TEMPLATE_TOKENS.openerQuestionPx],[40,40,40,40,40]);
 });
 
 test('Single-answer choices are visible on the slide; sorting tasks keep one selector per row',()=>{

@@ -152,3 +152,42 @@
 .certified-cover.design-split-editorial .cert-cover-content p{font-size:clamp(18px,2.1cqw,24px)}
 .certified-cover.design-split-editorial .cert-cover-photo .cert-photo{filter:none;object-position:center}
 .certified-cover.design-split-editorial .cert-cover-photo:after{display:none!important}
+
+/* Auditorium Split cover: reference U4.1 / U4.2 FINAL_AUDITORIUM (two columns 1.15fr / 1fr, deep green, 72px title at 1660px). */
+.certified-cover.design-auditorium-split{background:#073326;color:#fff}
+.certified-cover.design-auditorium-split .cert-cover-layout{display:grid;grid-template-columns:1.15fr 1fr;height:100%;min-height:0}
+.certified-cover.design-auditorium-split .cert-cover-identity{background:#073326;display:flex;flex-direction:column;justify-content:flex-start;padding:2.8cqw 2.5cqw;gap:.7cqw;min-width:0;overflow:visible}
+.certified-cover.design-auditorium-split .cert-institution{font-size:2.1cqw;font-weight:800;color:#fff;line-height:1.25;letter-spacing:0}
+.certified-cover.design-auditorium-split .cert-faculty{font-size:2.1cqw;font-weight:600;color:#fff;line-height:1.25;letter-spacing:0}
+.certified-cover.design-auditorium-split .cert-cover-content{margin:auto 0;display:flex;flex-direction:column;gap:.7cqw}
+.certified-cover.design-auditorium-split .cert-unit{font-size:2.3cqw;font-weight:700;color:#c8ed79}
+.certified-cover.design-auditorium-split .cert-cover-content h1{font-size:5.6cqw;font-weight:800;line-height:1.05;margin:0;color:#fff;text-transform:uppercase;overflow-wrap:anywhere}
+.certified-cover.design-auditorium-split .cert-cover-content p{font-size:2.1cqw;font-weight:600;color:#fff;margin:0;line-height:1.25}
+.certified-cover.design-auditorium-split .cert-lecturer{font-size:2.1cqw;font-weight:600;color:#fff;line-height:1.25;margin-top:auto}
+.certified-cover.design-auditorium-split .cert-cover-photo{background:#173f32;display:flex;flex-direction:column;justify-content:center;align-items:stretch;padding:1.4cqw;gap:1cqw;min-width:0;border:0;border-radius:0}
+.certified-cover.design-auditorium-split .cert-cover-photo .cert-photo{width:100%;height:80%;object-fit:cover;border-radius:.75cqw;filter:none}
+.certified-cover.design-auditorium-split .cert-cover-photo:after{display:none!important}
+.certified-cover.design-auditorium-split .cert-photo-missing{min-height:18cqw;border-radius:.75cqw}
+.certified-cover.design-auditorium-split .cert-cover-caption{font-size:1.7cqw;text-align:center;color:#c8ed79}
+/* Presentation: a certified slide fits the screen height as well as the width (16:9). */
+.studio-shell.studio-presentation .certified-canvas{width:min(100%,calc((100vh - 150px)*16/9));margin-inline:auto}
+.certified-cover.design-auditorium-split .cert-cover-identity{align-items:center;text-align:center}
+.certified-cover.design-auditorium-split .cert-cover-content{align-items:center;text-align:center}
+
+/* Part cover: photo fills the slide, label chip + big white title + short subtitle (LIFE part covers 3a, 3b ...). */
+.certified-canvas.part-cover{background:#0b3328;color:#fff}
+.part-cover .part-cover-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.part-cover .part-cover-missing{background:linear-gradient(115deg,#254c3e,#91a79b);display:flex;align-items:flex-end;justify-content:flex-end;padding:2cqw;font-size:1.6cqw}
+.part-cover .part-cover-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,51,38,.78) 0%,rgba(7,51,38,.5) 45%,rgba(7,51,38,0) 80%)}
+.part-cover .part-cover-text{position:absolute;z-index:1;left:5cqw;right:30cqw;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:1.6cqw}
+.part-cover .part-cover-chip{align-self:flex-start;background:#1b9b5f;color:#fff;font-weight:800;font-size:3cqw;padding:.5cqw 1.8cqw;border-radius:99px}
+.part-cover h1{margin:0;font-size:7cqw;line-height:1.05;font-weight:800;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+.part-cover p{margin:0;font-size:2.8cqw;font-weight:600;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.35)}
+
+.part-cover--photo-bottom .part-cover-shade{background:linear-gradient(0deg,rgba(7,51,38,.85) 0%,rgba(7,51,38,.45) 40%,rgba(7,51,38,0) 70%)}
+.part-cover--photo-bottom .part-cover-text{left:5cqw;right:5cqw;justify-content:flex-end;padding-bottom:5cqw}
+.part-cover--split{background:#073326}
+.part-cover--split .part-cover-photo{left:50%;width:50%;inset:0 0 0 50%}
+.part-cover--split .part-cover-shade{display:none}
+.part-cover--split .part-cover-text{left:4cqw;right:54cqw}
+.part-cover--split h1{font-size:5.2cqw}

@@ -7,12 +7,12 @@
  */
 .lesson-canvas{
   container-type:inline-size;
-  --eleap-type-instruction:clamp(12px, 1.6878cqw, 45px);
-  --eleap-type-question:clamp(12px, 1.5823cqw, 42px);
-  --eleap-type-passage:clamp(12px, 1.5295cqw, 41px);
-  --eleap-type-option:clamp(12px, 1.5823cqw, 42px);
-  --eleap-type-key:clamp(12px, 1.5823cqw, 42px);
-  --eleap-type-evidence:clamp(12px, 1.5295cqw, 41px);
+  --eleap-type-instruction:clamp(12px, 2.1097cqw, 56px);
+  --eleap-type-question:clamp(12px, 2.1097cqw, 56px);
+  --eleap-type-passage:clamp(12px, 2.1097cqw, 56px);
+  --eleap-type-option:clamp(12px, 2.1097cqw, 56px);
+  --eleap-type-key:clamp(12px, 2.1097cqw, 56px);
+  --eleap-type-evidence:clamp(12px, 1.8987cqw, 50px);
   --eleap-lh-instruction:1.3;--eleap-lh-question:1.3;--eleap-lh-passage:1.55;
   --eleap-lh-option:1.35;--eleap-lh-key:1.3;--eleap-lh-evidence:1.45;
   /* Older per-template variables follow the same scale. */
@@ -23,12 +23,12 @@
 /* Studio editor (not Presentation, not Courses): the slide can be narrow (about 730 px on a
  * 1366x768 screen), so each role keeps its own floor and the hierarchy stays readable. */
 .studio-shell:not(.studio-presentation) .lesson-canvas:not(.course-learner-canvas){
-  --eleap-type-instruction:clamp(15px, 1.6878cqw, 45px);
-  --eleap-type-question:clamp(14px, 1.5823cqw, 42px);
-  --eleap-type-option:clamp(14px, 1.5823cqw, 42px);
-  --eleap-type-key:clamp(14px, 1.5823cqw, 42px);
-  --eleap-type-passage:clamp(13px, 1.5295cqw, 41px);
-  --eleap-type-evidence:clamp(13px, 1.5295cqw, 41px);
+  --eleap-type-instruction:clamp(15px, 2.1097cqw, 56px);
+  --eleap-type-question:clamp(14px, 2.1097cqw, 56px);
+  --eleap-type-option:clamp(14px, 2.1097cqw, 56px);
+  --eleap-type-key:clamp(14px, 2.1097cqw, 56px);
+  --eleap-type-passage:clamp(13px, 2.1097cqw, 56px);
+  --eleap-type-evidence:clamp(13px, 1.8987cqw, 50px);
 }
 
 /* Rules that combine two roles in one selector list. */
@@ -62,3 +62,24 @@
 .course-learner-canvas .eleap-role-option input{width:1em;height:1em;margin-top:.17em}
 .course-learner-canvas select,.course-learner-canvas textarea,.course-learner-canvas input[type=text]{font-size:var(--eleap-type-option)}
 .course-learner-canvas fieldset{border:0;padding:0;margin:0 0 .8em}
+
+/* Language support is visually unlike ordinary content text (chị 09/12): bank = amber box, model = green box in italics.
+ * The first line of each block is its label. */
+.lesson-canvas .studio-text-role.role-language-bank,.course-learner-canvas .eleap-role-language-bank{
+  white-space:pre-line;background:#fff3c4;border:4px solid #d99a00;border-radius:18px;padding:.5em .8em;margin:.4em 0;
+  color:#4a3000;font-weight:800;font-size:var(--eleap-type-passage);line-height:1.4}
+.lesson-canvas .studio-text-role.role-language-bank::first-line,.course-learner-canvas .eleap-role-language-bank::first-line{
+  font-size:.62em;letter-spacing:.14em;color:#8a5a00;font-weight:800}
+.lesson-canvas .studio-text-role.role-model-answer,.course-learner-canvas .eleap-role-model-answer{
+  white-space:pre-line;background:#e2f4e8;border:4px solid #1b7a4a;border-radius:18px;padding:.5em .8em;margin:.4em 0;
+  color:#0c3b25;font-style:italic;font-weight:600;font-size:var(--eleap-type-passage);line-height:1.4}
+.lesson-canvas .studio-text-role.role-model-answer::first-line,.course-learner-canvas .eleap-role-model-answer::first-line{
+  font-size:.62em;letter-spacing:.14em;font-style:normal;color:#1b7a4a;font-weight:800}
+
+/* Model answers: hidden until clicked */
+.studio-text-role.role-model-answer.is-hidden-model,.eleap-role-model-answer.is-hidden-model{cursor:pointer;position:relative;color:transparent!important;text-shadow:0 0 16px rgba(20,60,40,.55);user-select:none}
+.studio-text-role.role-model-answer.is-hidden-model::first-line,.eleap-role-model-answer.is-hidden-model::first-line{text-shadow:none}
+.studio-text-role.role-model-answer.is-hidden-model::after,.eleap-role-model-answer.is-hidden-model::after{content:'Click to show';position:absolute;right:14px;top:10px;font:800 .5em/1 Poppins,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:#1b7a4a;padding:7px 12px;border-radius:999px;text-shadow:none}
+.studio-text-role.role-model-answer:not(.is-hidden-model),.eleap-role-model-answer:not(.is-hidden-model){cursor:pointer}
+/* Reading split: both halves scroll inside the slide in Presentation */
+.studio-shell.studio-presentation .lesson-canvas.template-reading-task .block[data-slot="passage"] .studio-text-role{max-height:calc(100vh - 360px)}

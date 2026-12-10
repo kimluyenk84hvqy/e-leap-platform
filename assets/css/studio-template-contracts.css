@@ -183,6 +183,8 @@
 .lesson-canvas:has(.combo-step-nav) .canvas-body>.block[data-slot="activity"]{grid-column:2}
 .lesson-canvas.template-grammar-presentation:has(.combo-step-nav) .canvas-body>.block[data-slot="grammar"]{grid-column:1}
 .lesson-canvas.template-grammar-presentation:has(.combo-step-nav) .canvas-body>.block[data-slot="activity"]{grid-column:2}
+/* A step that shows only one block uses the whole width, never half a slide. */
+.lesson-canvas:has(.combo-step-nav) .canvas-body>.combo-step-nav+.block[data-slot]:last-child{grid-column:1/-1}
 @media(max-width:850px){
  .lesson-canvas:has(.combo-step-nav) .canvas-body>.block[data-slot]{grid-column:auto}
 }
@@ -225,3 +227,33 @@
 .u6-review-photos figcaption{padding:9px;text-align:center;font-weight:800;font-size:15px}
 .u6-review-blocked{padding:13px;border:1px solid #dccb9d;border-radius:10px;background:#fff9e8;font-weight:700}
 @media(max-width:780px){.u6-source-preview{padding:14px 12px}.u6-review-photos{gap:6px}.u6-review-photos figcaption{font-size:12px}.u6-source-paragraph{padding:14px}.u6-source-paragraph p{font-size:17px}.u6-paragraph-picker .studio-btn{flex:1}}
+
+/* Presentation filler: calm army-green pattern band under short slides. */
+.lesson-canvas .canvas-body>.fit-decor{grid-column:1/-1;align-self:end;margin-top:auto;border-radius:18px;pointer-events:none;
+ background:
+  radial-gradient(circle at 12% 120%,rgba(184,230,90,.55) 0 22%,transparent 22.5%),
+  radial-gradient(circle at 36% 140%,rgba(27,122,74,.35) 0 30%,transparent 30.5%),
+  radial-gradient(circle at 64% 125%,rgba(184,230,90,.45) 0 26%,transparent 26.5%),
+  radial-gradient(circle at 90% 140%,rgba(27,122,74,.38) 0 28%,transparent 28.5%),
+  repeating-linear-gradient(90deg,transparent 0 46px,rgba(255,255,255,.55) 46px 70px) bottom/100% 6px no-repeat,
+  linear-gradient(180deg,#eef6ef,#d9eadc)}
+
+.lesson-canvas .canvas-body>.fit-decor--transport{background:url('../img/decor/transport-scene.svg') center 40%/cover no-repeat,#cfeefc;box-shadow:inset 0 0 0 4px #ffffffaa}
+
+/* Reserved media: a clear frame for a photo / audio file that is still to be added (Presentation and student previews) */
+.media-reserved{box-sizing:border-box;border:4px dashed #7fb89a;border-radius:20px;background:linear-gradient(135deg,#eaf6ee,#f8fbf5);color:#1b4d3a}
+.media-reserved--image{min-height:300px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;margin:0;padding:24px;text-align:center}
+.media-reserved--image .media-reserved-tag{font:800 28px/1 Poppins,Arial,sans-serif;letter-spacing:.2em;background:#1b7a4a;color:#fff;padding:10px 22px;border-radius:999px}
+.media-reserved--image figcaption{font:600 30px/1.3 Poppins,Arial,sans-serif;max-width:90%}
+.media-reserved--audio{display:flex;align-items:center;gap:22px;padding:18px 28px;font:800 34px/1.2 Poppins,Arial,sans-serif}
+.media-reserved--audio small{display:block;font:500 24px/1.2 Poppins,Arial,sans-serif;color:#4c7766;margin-top:4px}
+.media-reserved-play{width:76px;height:76px;border-radius:50%;background:#1b7a4a;color:#fff;display:grid;place-items:center;font-size:34px;flex:0 0 auto}
+/* Aims / resource cards: one card per column, big coloured label */
+.studio-text-role.role-aim-card,.eleap-role-aim-card{white-space:pre-line;font-size:var(--eleap-type-question,36px);line-height:1.35;font-weight:600;border-radius:20px;padding:22px 26px;border-top:12px solid var(--aim,#1b7a4a);background:color-mix(in srgb,var(--aim,#1b7a4a) 9%,#fff);color:#183329}
+.studio-text-role.role-aim-card::first-line,.eleap-role-aim-card::first-line{font-weight:900;font-size:1.05em;letter-spacing:.14em;color:var(--aim,#1b7a4a)}
+.lesson-canvas .block:nth-child(3n+1) .role-aim-card{--aim:#1b7a4a}.lesson-canvas .block:nth-child(3n+2) .role-aim-card{--aim:#1565c0}.lesson-canvas .block:nth-child(3n) .role-aim-card{--aim:#e65100}
+/* Presentation: step buttons stay large */
+.studio-shell.studio-presentation .lesson-canvas .combo-step-nav button{font-size:26px;padding:10px 20px}
+
+/* Lesson diagrams (SVG) keep their shape and fill the column */
+.lesson-canvas[class*="template-"] .studio-asset img[src*="/lesson-diagrams/"]{width:auto;max-width:100%;height:auto;max-height:480px;margin:0 auto;object-fit:contain;background:#fff;border-radius:18px;padding:8px}

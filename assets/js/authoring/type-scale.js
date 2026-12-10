@@ -10,12 +10,12 @@ export const TYPE_SCALE=Object.freeze({
  minPx:12,
  maxFactor:1.4,
  roles:Object.freeze({
-  instruction:Object.freeze({px:32,lineHeight:1.3}),
-  question:Object.freeze({px:30,lineHeight:1.3}),
-  passage:Object.freeze({px:29,lineHeight:1.55}),
-  option:Object.freeze({px:30,lineHeight:1.35}),
-  key:Object.freeze({px:30,lineHeight:1.3}),
-  evidence:Object.freeze({px:29,lineHeight:1.45})
+  instruction:Object.freeze({px:40,lineHeight:1.3}),
+  question:Object.freeze({px:40,lineHeight:1.3}),
+  passage:Object.freeze({px:40,lineHeight:1.55}),
+  option:Object.freeze({px:40,lineHeight:1.35}),
+  key:Object.freeze({px:40,lineHeight:1.3}),
+  evidence:Object.freeze({px:36,lineHeight:1.45})
  })
 });
 

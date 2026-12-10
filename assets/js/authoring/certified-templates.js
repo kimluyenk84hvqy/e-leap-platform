@@ -8,6 +8,7 @@ export const CERTIFIED_TEMPLATES={
  cover:{
   label:'Institutional Cover',templateId:'lesson-cover',
   variants:[
+   {id:'auditorium-split',label:'Auditorium Split',description:'Deep-green identity panel (left) and framed photograph with caption (right); the U4.1 / U4.2 Auditorium reference'},
    {id:'photo-hero',label:'Photo Hero',description:'Full-bleed real photograph with dark-green title overlay'},
    {id:'split-editorial',label:'Split Editorial',description:'Left identity panel, right large licensed photograph'},
    {id:'framed-gallery',label:'Framed Gallery',description:'Deep-green institutional header and framed real photograph'}
@@ -15,7 +16,7 @@ export const CERTIFIED_TEMPLATES={
   slots:{
    institution:field('Institution', 'text',100),faculty:field('Faculty','text',100),
    unit:field('Unit number','text',65),topic:field('Official unit / lesson title','text',120),
-   course:field('Course / level','text',100),imageSrc:field('Real photograph URL / licensed path','asset',800),imageAlt:field('Image description for accessibility','text',180)
+   course:field('Course / level','text',100),lecturer:field('Lecturer (optional)','text',100),caption:field('Photo caption (optional)','text',120),imageSrc:field('Real photograph URL / licensed path','asset',800),imageAlt:field('Image description for accessibility','text',180)
   },
   required:['institution','faculty','unit','topic','imageSrc'],
   behaviors:['No invented activity title','Preserve official topic wording','Image is sourced separately, never a textbook page scan']

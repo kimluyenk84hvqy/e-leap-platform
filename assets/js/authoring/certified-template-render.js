@@ -17,8 +17,8 @@ export function renderCertifiedVisual(s,role,qIndex=0,revealed=false,response=''
   inner='<div class="cert-cover-layout"><div class="cert-cover-identity">'+
    '<div class="cert-institution">'+blank(v.institution)+'</div>'+
    '<div class="cert-faculty">'+blank(v.faculty)+'</div>'+
-   '<div class="cert-cover-content"><div class="cert-unit">'+blank(v.unit)+'</div><h1>'+blank(v.topic)+'</h1><p>'+blank(v.course)+'</p></div></div>'+
-   '<div class="cert-cover-photo">'+photo(v.imageSrc,v.imageAlt||v.topic,editor)+'</div></div>';
+   '<div class="cert-cover-content"><div class="cert-unit">'+blank(v.unit)+'</div><h1>'+blank(v.topic)+'</h1><p>'+blank(v.course)+'</p>'+'</div>'+(v.lecturer?'<div class="cert-lecturer">'+blank(v.lecturer)+'</div>':'')+'</div>'+
+   '<div class="cert-cover-photo">'+photo(v.imageSrc,v.imageAlt||v.topic,editor)+(v.caption?'<span class="cert-cover-caption">'+blank(v.caption)+'</span>':'')+'</div></div>';
  }else if(family==='aims'){
   const group=(label,key,n)=>'<section class="cert-aim-card"><span class="cert-aim-number">'+n+'</span><h2>'+label+'</h2><ol><li>'+blank(v[key+'1'])+'</li><li>'+blank(v[key+'2'])+'</li></ol></section>';
   inner='<div class="cert-aims-head">Aims of the lesson</div><div class="cert-aims-grid">'+
@@ -76,4 +76,49 @@ export function renderCertifiedEditor(s){
   sourcePanel+
   (data.sourceReview?.required?'<button type="button" class="studio-btn" data-certify-review-source>Confirm source activity mapping</button><p class="helper">Check original textbook content and all learner-facing slots before confirming.</p>':'')+
   '<p class="helper">'+(issues.length?esc(issues.join(' · ')):'Certified slot checks passed.')+'</p></section>';
+}
+
+/* Imported lessons keep a plain "lesson-cover" screen made of text and image blocks. This builds
+ * certified cover data from those blocks (nothing is invented) so the cover is drawn with the
+ * Auditorium Split design. Returns null when the screen is not such a cover. */
+export const COVER_STYLES=[
+ {id:'auditorium-split',label:'Two columns',hint:'Dark-green panel with text, photo on the right'},
+ {id:'photo-hero',label:'Text on photo',hint:'Photo fills the slide, title over a dark-green overlay'},
+ {id:'framed-gallery',label:'Framed photo',hint:'Green header and a framed photograph'},
+ {id:'split-editorial',label:'Editorial split',hint:'Left identity panel, large photograph on the right'}
+];
+export const PART_COVER_STYLES=[
+ {id:'photo-left',label:'Text on photo',hint:'Photo fills the slide, text on the left'},
+ {id:'photo-bottom',label:'Text at the bottom',hint:'Photo fills the slide, text along the bottom'},
+ {id:'split',label:'Photo right',hint:'Green panel with text, photo on the right'}
+];
+export function coverDataFromBlocks(screen,lesson={}){
+ if(!screen||screen.templateId!=='lesson-cover'||screen.certifiedTemplate)return null;
+ const blocks=screen.blocks||[];
+ const text=role=>blocks.find(b=>b.type==='text'&&b.content?.role===role)?.content?.text||'';
+ const img=blocks.find(b=>b.type==='image');
+ const topic=text('display')||screen.title||'';
+ if(!topic)return null;
+ return {family:'cover',variant:COVER_STYLES.some(x=>x.id===screen.coverStyle)?screen.coverStyle:'auditorium-split',values:{
+  institution:text('institution'),faculty:text('faculty'),unit:text('eyebrow'),topic,
+  course:text('course')||lesson.courseLabel||'',lecturer:text('lecturer')||lesson.lecturer||'',
+  caption:text('body'),imageSrc:img?.content?.src||'',imageAlt:img?.content?.alt||topic}};
+}
+
+/* Part cover (3a, 3b, 2C ...): full-bleed bright photo, green label chip, big white bold title, short subtitle.
+ * Built from the plain "section-divider" screen blocks; returns null when the screen is not one. */
+export function renderPartCover(screen,role='presentation'){
+ if(!screen||screen.templateId!=='section-divider')return null;
+ const blocks=screen.blocks||[];
+ const text=r=>blocks.find(b=>b.type==='text'&&b.content?.role===r)?.content?.text||'';
+ const img=blocks.find(b=>b.type==='image');
+ const title=text('display')||screen.title||'';
+ if(!title)return null;
+ const url=safeMedia(img?.content?.src);
+ const editor=['teacher','admin'].includes(role);
+ return '<div class="canvas-wrap certified-wrap"><section class="lesson-canvas certified-canvas part-cover part-cover--'+(PART_COVER_STYLES.some(x=>x.id===screen.coverStyle)?screen.coverStyle:'photo-left')+'">'+
+  (url?'<img class="part-cover-photo" src="'+esc(url)+'" alt="'+esc(img?.content?.alt||title)+'">':'<div class="part-cover-photo part-cover-missing">'+(editor?'Add a bright, licensed photo':'')+'</div>')+
+  '<div class="part-cover-shade"></div><div class="part-cover-text">'+
+  (text('eyebrow')?'<span class="part-cover-chip">'+blank(text('eyebrow'))+'</span>':'')+
+  '<h1>'+blank(title)+'</h1>'+(text('body')?'<p>'+blank(text('body'))+'</p>':'')+'</div></section></div>';
 }

@@ -16,7 +16,7 @@ export function auditAuditorium(lesson={}){
   if(special){add('info',`${loc}: specialised renderer requires its own projection review.`);continue;}
   if(!blocks.length)add('error',`${loc}: no learner-facing content.`);
   if(!str(s.instruction)&&blocks.some(b=>b.activity))add('warn',`${loc}: confirm learner-facing instructions (who, action, output).`);
-  for(const [id,style] of Object.entries(s.visualLayout?.textStyles||{}))if(Number.isFinite(style.fontSize)&&style.fontSize<29)add('warn',`${loc}: small custom text override (${id}); check projected size.`);
+  for(const [id,style] of Object.entries(s.visualLayout?.textStyles||{}))if(Number.isFinite(style.fontSize)&&style.fontSize<30)add('warn',`${loc}: small custom text override (${id}); check projected size.`);
   const steps=s.combo?.steps||[];
   for(const step of steps)if(!blocks.some(b=>b.comboStep===step.id))add('error',`${loc}: empty learner step ${step.id}.`);
   for(const [j,b] of blocks.entries()){
